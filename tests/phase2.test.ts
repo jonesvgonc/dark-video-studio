@@ -1,0 +1,98 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { test } from "node:test";
+
+const home = mkdtempSync(join(tmpdir(), "dvs-phase2-"));
+process.env.DVS_WORKSPACE = home;
+const { createProject, listProjects } = await import("../src/production/phase2/config.ts");
+const { context, registry } = await import("../src/production/phase2/graph.ts");
+const { Store } = await import("../src/production/store.ts");
+const { Journal, execute } = await import("../src/production/phase2/runner.ts");
+const { ffmpeg, hashFile } = await import("../src/production/io.ts");
+const { copyCached } = await import("../src/production/providers.ts");
+
+test("restores an existing approved script with storyboard fact IDs without invoking an LLM", async () => {
+  const {config} = createProject({id: "restore-approved-script", topic: "Approved topic", providers: {llm: "gemini"}}, home);
+  const scriptFile = join(home, "approved-script.md"), storyboardFile = join(home, "approved-storyboard.json");
+  writeFileSync(scriptFile, "# Approved topic\n\n## Opening section\n\nThe exact approved narration is retained.\n\nSources: archive-one\n");
+  writeFileSync(storyboardFile, JSON.stringify([{id: "original-scene-id", heading: "Opening section", narration: ["The exact approved narration is retained."],
+    sourceIds: ["archive-one"], claimIds: ["original-fact-id"]}]));
+  config.inputs.script = scriptFile;
+  config.inputs.scriptOrigin = "existing-project";
+  config.inputs.storyboard = storyboardFile;
+  const ctx = context(config, new Store(join(home, "restoration-store"), "restoration"), "youtube");
+  mkdirSync(ctx.output, {recursive: true});
+  writeFileSync(join(ctx.output, "research.json"), JSON.stringify({sources: [{id: "archive-one"}]}));
+  const result = await registry.script.run(ctx, (() => { throw new Error("Unexpected production dependency"); }) as never,
+    {signal: new AbortController().signal, report() {}} as never);
+  assert.equal(result.value.origin, "existing-project");
+  assert.equal(result.value.sections[0]?.id, "original-scene-id");
+  assert.deepEqual(result.value.sections[0]?.facts, ["original-fact-id"]);
+  assert.deepEqual(result.value.sections[0]?.sourceIds, ["archive-one"]);
+  assert.equal(readFileSync(join(ctx.output, "script.md"), "utf8"), readFileSync(scriptFile, "utf8"));
+});
+
+test("export cannot proceed without separate render and publication decisions", async () => {
+  const { config } = createProject({
+    id: "fixture", topic: "Voyager", language: "en", duration: 35,
+    providers: { tts: "espeak" }, quality: { previewScale: .25 },
+  }, home);
+  assert.equal(listProjects()[0].id, config.id);
+  const store = new Store(join(home, "store"), "integration-test");
+  const journal = new Journal(join(home, "jobs.sqlite"));
+  const project = context(config, store, "youtube");
+  let finalCalls = 0;
+  const graph: typeof registry = {
+    ...registry,
+    preview: { ...registry.preview, run: (ctx, get) => {
+      const manifest = get("composition").value;
+      const seconds = manifest.durationFrames / manifest.fps;
+      const file = join(ctx.output, "mock-preview.mp4");
+      const media = manifest.assets.find(({ id }) => id === manifest.production?.mixAssetId)!;
+      ffmpeg(["-f", "lavfi", "-i", "color=size=480x270:rate=30", "-i", join(home, "public", media.path),
+        "-t", String(seconds), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", file]);
+      return { value: { file, hash: hashFile(file) }, files: [file] };
+    } },
+    final: { ...registry.final, run: (ctx) => {
+      finalCalls++;
+      const file = join(ctx.output, "mock-final.mp4");
+      copyCached(join(ctx.output, "mock-preview.mp4"), file);
+      const finalQualityReport=join(ctx.formatOutput,"final-quality-report.json");
+      writeFileSync(finalQualityReport,JSON.stringify({passed:true,final:true}));
+      return { value: { file, hash: hashFile(file) }, files: [file,finalQualityReport] };
+    } },
+    thumbnail: { ...registry.thumbnail, run: (ctx) => {
+      mkdirSync(ctx.formatOutput, {recursive: true});
+      const file = join(ctx.output, "mock-thumbnail.png");
+      ffmpeg(["-f", "lavfi", "-i", "color=size=1280x720", "-frames:v", "1", "-update", "1", file]);
+      return { value: [file, file], files: [file] };
+    } },
+  };
+  const untilPackage = () => execute(journal, graph, project, "export", { format: "youtube" });
+  try {
+    const render = await untilPackage();
+    assert.equal(render.state, "AwaitingApproval", JSON.stringify(render));
+    assert.equal(finalCalls, 0);
+    const renderDetails = "details" in render ? render.details as { fingerprint: string; action: string } : null;
+    assert.equal(renderDetails?.action, "render");
+    store.approve("render", "youtube", renderDetails!.fingerprint, "Isolated test fixture");
+    const publish = await untilPackage();
+    assert.equal(publish.state, "AwaitingApproval", JSON.stringify(publish));
+    assert.equal(finalCalls, 1);
+    const publishDetails = "details" in publish ? publish.details as { fingerprint: string; action: string } : null;
+    assert.equal(publishDetails?.action, "publish");
+    assert.notEqual(publishDetails?.fingerprint, renderDetails?.fingerprint);
+    store.approve("publish", "youtube", publishDetails!.fingerprint, "Isolated test fixture");
+    const done = await untilPackage();
+    if (done.state !== "Completed") assert.fail(JSON.stringify(done));
+    const folder = done.artifact.value.directory;
+    for (const name of ["final.mp4", "preview.mp4", "thumbnail.png", "narration.wav", "subtitles.srt", "subtitles.vtt",
+      "script.md", "research.json", "storyboard.json", "manifest.json", "metadata.json", "description.txt", "sources.md",
+      "quality-report.json", "cost-report.json", "production-report.json"]) assert(existsSync(join(folder, name)), name);
+    assert.equal(JSON.parse(readFileSync(join(folder,"quality-report.json"),"utf8")).final,true);
+    assert.match(readFileSync(join(folder, "sources.md"), "utf8"), /science\.nasa\.gov/);
+    assert.equal(finalCalls, 1);
+  } finally { journal.close(); store.close(); }
+});

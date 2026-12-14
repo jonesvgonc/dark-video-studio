@@ -1,0 +1,10 @@
+.config-tabs{flex-wrap:wrap;overflow:visible}
+.config-tabs button:focus-visible,.visual-tabs button:focus-visible{outline:2px solid #a894fa;outline-offset:2px}
+.stat-card-link{color:inherit;text-align:left;font:inherit;cursor:pointer;transition:transform .15s ease,border-color .15s ease}
+.stat-card-link:hover{transform:translateY(-2px);border-color:#6554a5}
+.stat-card-link:focus-visible{outline:2px solid #a894fa;outline-offset:3px}
+.not-found-page{display:grid;justify-items:start;gap:12px;padding:28px}
+.not-found-page h1,.not-found-page p{margin:0}
+.not-found-page p{color:var(--muted,#9899a8)}
+.app-boot-status{min-height:100vh;display:grid;align-content:center;justify-items:start;gap:12px;padding:32px;max-width:620px;margin:auto;color:#e9e8f1}
+.app-boot-status span{color:#a8a8b4;line-height:1.6}

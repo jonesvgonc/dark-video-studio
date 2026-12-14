@@ -1,0 +1,15 @@
+{
+  "gemini-3.5-flash-lite": { "rpm": 15, "tpm": 250000, "rpd": 500 },
+  "gemini-3.1-flash-lite": { "rpm": 15, "tpm": 250000, "rpd": 500 },
+  "gemini-2.5-flash-lite": { "rpm": 10, "tpm": 250000, "rpd": 20 },
+  "gemini-3.6-flash": { "rpm": 5, "tpm": 250000, "rpd": 20 },
+  "gemini-3.8-flash": { "rpm": 5, "tpm": 250000, "rpd": 20 },
+  "gemini-4-hydrogen": { "rpm": 5, "tpm": 250000, "rpd": 20 },
+  "gemini-3-flash-preview": { "rpm": 5, "tpm": 250000, "rpd": 20 },
+  "gemma-4-26b-a4b-it": { "rpm": 30, "tpm": 16000, "rpd": 14400 },
+  "gemma-4-31b-it": { "rpm": 30, "tpm": 16000, "rpd": 14400 },
+  "gemini-3.8-flash-tts": { "rpm": 3, "tpm": 10000, "rpd": 10 },
+  "gemini-3.8-flash-lite-tts": { "rpm": 3, "tpm": 10000, "rpd": 10 },
+  "gemini-3.1-flash-tts-preview": { "rpm": 3, "tpm": 10000, "rpd": 10 },
+  "gemini-2.5-flash-preview-tts": { "rpm": 3, "tpm": 10000, "rpd": 10 }
+}
