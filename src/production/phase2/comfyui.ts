@@ -23,6 +23,8 @@ export const comfySettings = z.strictObject({
   endpoint: comfyUrl.default(defaultComfyUrl),
   checkpoint: z.string().trim().min(1).max(300),
   workflowTemplate: z.string().trim().min(1).optional(),
+  workflowId: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u).max(64).optional(),
+  workflowVersion: z.number().int().positive().optional(),
   resolution: z.enum(["preview", "landscape", "portrait", "square"]).default("preview"),
   width: z.number().int().min(256).max(2048).multipleOf(16).optional(),
   height: z.number().int().min(256).max(2048).multipleOf(16).optional(),

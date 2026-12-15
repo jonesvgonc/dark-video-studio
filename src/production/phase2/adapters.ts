@@ -10,6 +10,7 @@ import { checkPexels } from "./pexels.ts";
 import { Retryable } from "./runner.ts";
 import { checkGoogleAi, checkGoogleTts } from "../google-ai.ts";
 import { resolveRuntimePaths, runtimeChildEnvironment } from "./runtime-paths.ts";
+import { GeneralSettingsStore } from "./general-settings.ts";
 
 const text = z.string().trim().min(1);
 const https = z.url({ protocol: /^https$/ });
@@ -60,6 +61,7 @@ function url(base: string, path: string) {
 }
 
 const ollamaHost = () => process.env.DVS_OLLAMA_URL?.trim() || "http://127.0.0.1:11434";
+const configuredOllamaModel = () => {try{return process.env.DVS_OLLAMA_MODEL?.trim()||new GeneralSettingsStore().get().ollamaModel;}catch{return process.env.DVS_OLLAMA_MODEL?.trim();}};
 
 export function searxngUrl(base?: string, settings = process.env) {
   const endpoint = new URL(base?.trim() || settings.DVS_SEARXNG_URL?.trim() || "http://127.0.0.1:8888");
@@ -68,7 +70,7 @@ export function searxngUrl(base?: string, settings = process.env) {
   return endpoint.href.replace(/\/+$/, "");
 }
 
-export async function checkOllama(model = process.env.DVS_OLLAMA_MODEL?.trim(), fetcher: typeof fetch = fetch, endpointOverride?:string) {
+export async function checkOllama(model = configuredOllamaModel(), fetcher: typeof fetch = fetch, endpointOverride?:string) {
   const models: string[] = [];
   try {
     const endpoint = url(endpointOverride?.trim()||ollamaHost(), "/api/tags");
@@ -172,7 +174,8 @@ export async function checkSearxng(baseUrl?: string, fetcher: typeof fetch = fet
 
 export function createLlm(name: "ollama" | "openai", model?: string, fetcher: typeof fetch = fetch, ollamaEndpoint?:string): Llm {
   const base = name === "ollama" ? ollamaEndpoint?.trim()||ollamaHost() : "https://api.openai.com";
-  const selected = model ?? env(name === "ollama" ? "DVS_OLLAMA_MODEL" : "DVS_OPENAI_MODEL");
+  const selected = model ?? (name === "ollama" ? configuredOllamaModel() : process.env.DVS_OPENAI_MODEL?.trim());
+  if(!selected)throw new Error(name==="ollama"?"Choose an installed Ollama model in Settings → General → Provider defaults, or set DVS_OLLAMA_MODEL.":"Configure DVS_OPENAI_MODEL before selecting its provider");
   const token = name === "openai" ? env("OPENAI_API_KEY") : undefined;
   return { provider: name, generate: async (prompt, signal, schema, request = {}) => {
     const endpoint = url(base, name === "ollama" ? "/api/chat" : "/v1/chat/completions");
