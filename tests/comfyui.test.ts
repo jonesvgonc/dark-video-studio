@@ -20,15 +20,26 @@ const info = () => Response.json({
 test("checks that the requested ComfyUI checkpoint is installed", async ({ mock }) => {
   mock.method(globalThis, "fetch", async (url: string) => {
     if (url.endsWith("/object_info")) return info();
-    assert.match(url, /\/object_info\/CheckpointLoaderSimple$/);
-    return Response.json({ CheckpointLoaderSimple: {
+    if(url.endsWith("/object_info/CheckpointLoaderSimple"))return Response.json({ CheckpointLoaderSimple: {
       input: { required: { ckpt_name: [["a.safetensors", "b.safetensors"], {}] } },
     } });
+    if(url.endsWith("/object_info/UNETLoader"))return Response.json({UNETLoader:{input:{required:{unet_name:[["flux-2-klein-4b.safetensors"],{}]}}}});
+    assert.fail(`Unexpected ComfyUI endpoint ${url}`);
   });
   assert.equal((await checkComfyUI()).available, false);
   assert.equal((await checkComfyUI(defaultComfyUrl, "b.safetensors")).model, "b.safetensors");
   assert.equal((await checkComfyUI(defaultComfyUrl, "missing.safetensors")).available, false);
   assert.equal((await checkComfyUI("https://example.com", "b.safetensors")).available, true);
+});
+
+test("finds diffusion models even when the checkpoint loader does not list them",async({mock})=>{
+  mock.method(globalThis,"fetch",async(url:string)=>{
+    if(url.endsWith("/object_info/CheckpointLoaderSimple"))return Response.json({CheckpointLoaderSimple:{input:{required:{ckpt_name:[["other.safetensors"],{}]}}}});
+    if(url.endsWith("/object_info/UNETLoader"))return Response.json({UNETLoader:{input:{required:{unet_name:[["flux-2-klein-4b.safetensors"],{}]}}}});
+    assert.fail(`Unexpected ComfyUI endpoint ${url}`);
+  });
+  const result=await checkComfyUI(defaultComfyUrl,"flux-2-klein-4b.safetensors");
+  assert.equal(result.available,true);assert.equal(result.model,"flux-2-klein-4b.safetensors");
 });
 
 test("accepts ComfyUI dimensions aligned to the model latent grid",()=>{

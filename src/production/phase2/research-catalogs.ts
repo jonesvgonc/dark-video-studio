@@ -110,7 +110,9 @@ export function discoverResearchCatalogTopics(topic:string,selectedCatalog:strin
   const selected=resolve(selectedCatalog);
   const defaultCatalog=join(root,"projects","research-catalog.json");
   const scoped=selected!==defaultCatalog?matches.filter(match=>match.path.startsWith(selected+"#")):[];
-  return (scoped.length?scoped:matches).sort((a,b)=>b.score-a.score||a.catalogId.localeCompare(b.catalogId));
+  // A focused catalog can coexist with a short overview in the general wars catalog.
+  // Prefer the most complete match for a single topic to avoid merging duplicate sources.
+  return (scoped.length?scoped:matches).sort((a,b)=>b.score-a.score||b.topic.facts.length-a.topic.facts.length||a.catalogId.localeCompare(b.catalogId));
 }
 
 export function namespaceCatalogTopic(entry:{catalogId:string;topic:ResearchCatalog["topics"][number]}){

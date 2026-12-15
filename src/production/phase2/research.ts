@@ -76,7 +76,7 @@ const tokens = (value: string) => " " + value.toLocaleLowerCase().normalize("NFD
   .replace(/[^a-z0-9]+/g, " ").trim() + " ";
 
 export async function investigate(config: Config, signal: AbortSignal, searchOverride?: WebSearch): Promise<Research> {
-  const catalogMatches = discoverResearchCatalogTopics(config.topic, config.catalog);
+  const catalogMatches = discoverResearchCatalogTopics(config.topic, config.catalog).slice(0,1);
   const localMatching = catalogMatches.map((entry) => catalogSchema.shape.topics.element.parse(catalogMatches.length===1?entry.topic:namespaceCatalogTopic(entry)));
   const sources = localMatching.flatMap((entry) => entry.sources);
   const sourceIds = new Set(sources.map(({ id }) => id));

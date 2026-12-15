@@ -111,6 +111,23 @@ test("application planning covers input modes and composes independent outputs w
   assert(!multiOutput.data?.requiredStages.includes("preview"));
 });
 
+test("preflight detects missing personal material and attaches catalog research for storytelling",()=>{
+  const personal=configSchema.parse({id:"personal-preflight",topic:"Game design e a importância do GDD",
+    scriptTemplate:{templateId:"personal-experience"}});
+  const blocked=app.production.plan(personal,["script"]);
+  assert.equal(blocked.status,"blocked");
+  assert(blocked.blockingIssues.some(issue=>issue.includes("relato pessoal")));
+  const supplied={...personal,scriptTemplate:{...personal.scriptTemplate,creatorInformation:"Quando trabalhei no meu primeiro jogo, eu precisei revisar o GDD com a equipe depois de um teste."}};
+  assert.equal(app.production.plan(supplied,["script"]).status,"completed");
+  const vietnam=configSchema.parse({id:"storytelling-preflight",topic:"A história do início da guerra do Vietnã",
+    scriptTemplate:{templateId:"storytelling"}});
+  const plan=app.production.plan(vietnam,["script"]);
+  assert.equal(plan.status,"completed");
+  assert(plan.data?.requiredStages.includes("research-validation"));
+  const direct=app.production.plan({...vietnam,scriptTemplate:{...vietnam.scriptTemplate,templateId:"storytelling"}},["final-video"]);
+  assert(direct.data?.requiredStages.includes("research"));
+});
+
 test("long audio plans estimate visual scene count and Gemini storyboard request batches", () => {
   const source = join(home, "long-audio.mp3");
   writeFileSync(source, "fixture path; FFprobe fallback uses configured measured duration");
@@ -168,4 +185,24 @@ test("service execution emits structured artifact and stage events with a local 
     assert(events.includes("artifact-generated"));
     assert(events.includes("job-completed"));
   } finally { unsubscribe(); }
+});
+
+test("failed script jobs can be corrected without changing other jobs or starting production",()=>{
+  const config=configSchema.parse({id:"repair-personal",topic:"Game design and the GDD",scriptTemplate:{templateId:"personal-experience"}});
+  assert.equal(app.project.create(config,home).status,"completed");
+  const job={id:"repair-job",batchId:"repair-batch",projectId:config.id,topic:config.topic,outputs:["script" as const],
+    format:"youtube" as const,priority:0,approvalPolicy:"inherited" as const,approvalStages:[],config,input:{},fingerprint:"original"};
+  assert.equal(app.batches.create({outputs:["script"],format:"youtube",policy:"sequential"},[job],"repair-batch").status,"completed");
+  assert.equal(app.batches.repairScript("repair-batch","repair-job",{templateId:"storytelling",version:1}).status,"blocked");
+  // Mark the job failed without invoking any provider.
+  return import("../src/production/phase2/batch.ts").then(({BatchStore})=>{
+    const store=new BatchStore();
+    try{store.setJob("repair-batch","repair-job","Failed",{message:"Missing personal experience"});}finally{store.close();}
+    assert.equal(app.batches.repairScript("repair-batch","repair-job",{templateId:"personal-experience",version:1,creatorInformation:"Minha experiência é boa."}).status,"blocked");
+    assert.equal(app.batches.repairScript("repair-batch","repair-job",{templateId:"storytelling",version:1}).status,"completed");
+    const repaired=app.batches.get("repair-batch").data!.jobs[0]!;
+    assert.equal(repaired.state,"Failed");
+    assert.equal(repaired.config.scriptTemplate.templateId,"storytelling");
+    assert.equal(app.project.get(config.id).data?.scriptTemplate.templateId,"storytelling");
+  });
 });

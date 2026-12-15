@@ -13,7 +13,7 @@ import { alignScriptToAudio, segmentNarration, segmentNarrationByCount, timedWor
 import { draftFromUserText, draftScript, investigate, makeStoryboard, generateStoryboard, validateResearch,
   type Draft, type Research, type ShotPlan } from "./research.ts";
 import { safeId, type Config } from "./config.ts";
-import { researchCatalogFingerprint } from "./research-catalogs.ts";
+import { discoverResearchCatalogTopics, researchCatalogFingerprint } from "./research-catalogs.ts";
 import { comfyPresets, comfyWorkflowRevision } from "./comfyui.ts";
 import { narrationVoice, speechModelInputs } from "./neural-speech.ts";
 import { createConfiguredLlm } from "./gemini-llm.ts";
@@ -119,7 +119,8 @@ function scriptNeedsResearch(config: Config, output: string) {
   const template = selectedScriptTemplate(config, output);
   if (config.inputs.script && !(template && config.scriptTemplate.reviseInput)) return alreadyReviewed;
   if (!template) return !config.inputs.script;
-  return template.researchRequirements.mode === "required" || (template.researchRequirements.mode === "optional" && alreadyReviewed);
+  return template.researchRequirements.mode === "required" || (template.researchRequirements.mode === "optional" &&
+    (alreadyReviewed || discoverResearchCatalogTopics(config.topic,config.catalog).length>0));
 }
 const importedStoryboardSchema = z.array(z.object({id: safeId, narration: z.array(z.string().trim().min(1)).min(1),
   heading: z.string().min(1), sourceIds: z.array(safeId).default([]), claimIds: z.array(safeId).default([])}).passthrough()).min(1);
@@ -216,7 +217,7 @@ export const registry: Registry<Context, Output> = {
     }, attempts: 3,
     validateCheckpoint: (_context, artifact) => {
       const value=artifact.value as Partial<Draft>;
-      return Boolean(value.durationAssessment && !generatedScriptLengthBlocker(value as Draft));
+      return Boolean(value.durationAssessment && value.sections?.length);
     },
     inputs: ({ config, output }) => [config.topic, config.language, config.duration, config.audience, config.style, config.callToAction,
       config.scriptTemplate, selectedScriptTemplate(config, output) ? [selectedScriptTemplate(config, output)!.id, selectedScriptTemplate(config, output)!.version] : null,
@@ -254,8 +255,7 @@ export const registry: Registry<Context, Output> = {
             });
           }
         } else if (template) {
-          const shouldAttachResearch = template.researchRequirements.mode === "required" ||
-            (template.researchRequirements.mode === "optional" && existsSync(join(output, "research.json")));
+          const shouldAttachResearch = scriptNeedsResearch(config,output);
           const generated = await generateTemplateScript(config, template, shouldAttachResearch ? get("research-validation").value : undefined,
             signal, undefined, config.inputs.script ? readFileSync(config.inputs.script, "utf8") : undefined);
           draft = {...generated.draft, usage: generated.draft.usage};
@@ -268,8 +268,8 @@ export const registry: Registry<Context, Output> = {
         } else if (config.inputs.script) draft = draftFromUserText(config, readFileSync(config.inputs.script, "utf8"), config.inputs.scriptOrigin ?? "user-provided");
         else draft = await draftScript(config, get("research-validation").value, signal);
       }
-      const durationBlocker=generatedScriptLengthBlocker(draft);
-      if(durationBlocker)throw new Error(durationBlocker);
+      // Persist a validated short draft so the user can inspect it. The
+      // downstream storyboard gate still requires a duration decision.
       const sections = draft.origin ? draft.sections : draft.sections.map((section) => ({
         ...section, paragraphs: config.scenes[section.id]?.narration ?? section.paragraphs,
       }));
@@ -308,16 +308,25 @@ export const registry: Registry<Context, Output> = {
     },
   },
   storyboard: {
-    version: 7, deps: ({config}) => (config.inputs.narrationAudio
+    version: 8, deps: ({config}) => (config.inputs.narrationAudio
       ? [...(config.inputs.storyboard ? [] : ["script" as const]), "transcription" as const]
       : config.inputs.storyboard ? [] : ["script"]),
-    inputs: ({ config }) => config.inputs.storyboard ? [hashFile(config.inputs.storyboard)] : [config.visualBible, config.providers.llm,config.visualPromptPolicy,
+    inputs: ({ config }) => config.inputs.storyboard ? [hashFile(config.inputs.storyboard)] : [config.visualBible, config.providers.llm,config.visualPromptPolicy,config.scriptApproval,
       config.providers.googleTaskModels, config.providers.googleTaskThinking, config.providers.llmFallbacks,
       config.providers.taskBatchSize, config.providers.maxOutputTokens,
       [config.audioProduction.visualMinSeconds, config.audioProduction.visualTargetSeconds, config.audioProduction.visualMaxSeconds], generations(config),
       Object.entries(config.scenes).filter(([, value]) => value.motif || value.media)
         .map(([id, value]) => [id, value.motif, value.media?.map(({ kind }) => kind)])],
     run: async ({ config, output }, get, { signal }) => {
+      if(!config.inputs.narrationAudio&&!config.inputs.storyboard){
+        const script=get("script").value;
+        const blocker=generatedScriptLengthBlocker(script);
+        const spoken=script.sections.map((section)=>section.paragraphs.join(" ")).join("\n\n").trim();
+        const approval=config.scriptApproval;
+        const approved=Boolean(approval&&approval.scriptDigest===fingerprint(spoken)&&
+          approval.shorterDurationSeconds===script.durationAssessment.estimatedSeconds);
+        if(blocker&&!approved)throw new AwaitingApproval(blocker,{kind:"script-duration",action:"review-script-or-adjust-duration"});
+      }
       if (!config.inputs.narrationAudio) {
         const localImported=config.inputs.visualManifest&&config.visualSource.policy==="ImportedAssetsOnly";
         return save(output,"storyboard.json",config.inputs.storyboard

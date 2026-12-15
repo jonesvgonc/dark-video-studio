@@ -10,7 +10,7 @@ import { execute, Journal, type ExecutionResult } from "./runner.ts";
 import { Store } from "../store.ts";
 import { fingerprint, hashFile, root, workspace, writeJson } from "../io.ts";
 import { availableArtifactTypes, importUserArtifact, readArtifactRegistry, syncProjectArtifacts, type ArtifactType } from "./artifacts.ts";
-import { ScriptTemplateStore, presetTemplates, scriptTemplateSchema } from "./script-templates.ts";
+import { ScriptTemplateStore, presetTemplates, scriptTemplateSchema, resolveTemplate, templateInputIssues } from "./script-templates.ts";
 import { productionProfileDefaultFields } from "./production-profiles.ts";
 import type { GeneralSettings } from "./general-settings.ts";
 import { createCreativeStudioServices } from "./creative-services.ts";
@@ -192,6 +192,14 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
       const checked = inputCheck.data;
       const plan = planProduction(config, outputCheck.data, checked, existing ?? availableArtifactTypes(config.id));
       const issues=[...plan.missingDependencies];
+      if(plan.requiredStages.includes("script")&&config.scriptTemplate.templateId&&!config.inputs.narrationAudio
+        &&(!config.inputs.script||config.scriptTemplate.reviseInput)){
+        try{
+          const template=resolveTemplate(config.scriptTemplate.templateId,config.scriptTemplate.version);
+          const source=config.inputs.script&&existsSync(config.inputs.script)?readFileSync(config.inputs.script,"utf8"):undefined;
+          issues.push(...templateInputIssues(config,template,source??checked.text));
+        }catch(error){issues.push(error instanceof Error?error.message:String(error));}
+      }
       if(plan.requiredProviders.includes(config.providers.llm)&&["ollama","groq","openrouter","openai"].includes(config.providers.llm)
         &&!config.providers.model&&!Object.keys(config.providers.llmTaskRouting).length)
         issues.push(`Selecione um modelo para ${config.providers.llm} na configuração do projeto.`);
@@ -882,6 +890,60 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
     resumeDueQuotaJobs: (id:string,now=new Date()) => {const store=new BatchStore();try{return response({batchId:id,resumedJobs:store.resumeDueQuotaJobs(id,now),batch:store.get(id)});}catch(error){return response<null>(null,{status:"failed",blockingIssues:[error instanceof Error?error.message:"Could not resume quota-waiting jobs"]});}finally{store.close();}},
     cancel: (id: string, jobId?: string) => { const store = new BatchStore(); try { store.cancel(id, jobId); return response(store.get(id)); } finally { store.close(); } },
     retryFailed: (id: string, jobId?: string) => { const store = new BatchStore(); try { store.retryFailed(id, jobId); return response(store.get(id)); } finally { store.close(); } },
+    prepareRetry:(id:string,jobId:string)=>{const store=new BatchStore();try{store.prepareRetry(id,jobId);return response(store.get(id));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:"Could not prepare retry"]});}finally{store.close();}},
+    acceptShorterScript:(batchId:string,jobId:string)=>{
+      const store=new BatchStore();
+      try{
+        const job=store.jobs(batchId).find(item=>item.id===jobId);if(!job||!(job.state==="Ready"||job.state==="Failed"||job.state==="AwaitingApproval"||job.state==="Paused"))throw new Error("Selecione o trabalho aguardando aprovação do roteiro.");
+        const file=join(workspace,"out",job.projectId,"phase2","script.json");if(!existsSync(file))throw new Error("O roteiro estruturado salvo não foi encontrado.");
+        const raw=JSON.parse(readFileSync(file,"utf8")) as {sections?:{narration?:string[]}[];project?:{durationAssessment?:{estimatedSeconds?:number;recommendShorterVideo?:boolean}}};
+        const estimated=raw.project?.durationAssessment?.estimatedSeconds;if(!raw.project?.durationAssessment?.recommendShorterVideo||!Number.isSafeInteger(estimated)||!raw.sections?.length)throw new Error("O roteiro salvo não contém uma recomendação válida de duração menor.");
+        const spoken=raw.sections.map(section=>(section.narration??[]).join(" ")).join("\n\n").trim();if(!spoken)throw new Error("Não foi possível calcular a impressão digital do texto narrado.");
+        const approve=(current:Config)=>configSchema.parse({...current,scriptApproval:{shorterDurationSeconds:estimated,scriptDigest:fingerprint(spoken),approvedAt:new Date().toISOString()}});
+        const next=approve(job.config);writeJson(configPath(job.projectId),approve(getConfig(job.projectId)));store.updateFailedScriptConfig(batchId,jobId,next);
+        if(job.state==="AwaitingApproval")store.prepareRetry(batchId,jobId);
+        return response({batchId,jobId,projectId:job.projectId,approvedDurationSeconds:estimated,started:false});
+      }catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:"Could not record duration approval"]});}finally{store.close();}
+    },
+    repairOllamaModel:async(batchId:string,jobId:string,model:string)=>{
+      const store=new BatchStore();
+      try{
+        const job=store.jobs(batchId).find(item=>item.id===jobId);
+        if(!job||job.state!=="Failed"||job.config.providers.llm!=="ollama")throw new Error("Selecione um trabalho com falha que use Ollama.");
+        const inventory=await checkOllama(model,fetch,job.config.providers.ollamaEndpoint);
+        if(!inventory.available||!inventory.models.includes(model))throw new Error("O modelo selecionado não está instalado no Ollama configurado.");
+        const change=(current:Config)=>configSchema.parse({...current,providers:{...current.providers,model,
+          llmTaskRouting:{}}});
+        const next=change(job.config);
+        const project=change(getConfig(job.projectId));
+        writeJson(configPath(job.projectId),project);
+        store.updateFailedScriptConfig(batchId,jobId,next);
+        return response({projectId:job.projectId,jobId,model});
+      }catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}
+      finally{store.close();}
+    },
+    repairScript:(batchId:string,jobId:string,raw:unknown)=>{
+      const store=new BatchStore();
+      try{
+        const patch=z.strictObject({templateId:safeId,version:z.number().int().positive(),creatorInformation:z.string().max(4000).default("")}).parse(raw);
+        const job=store.jobs(batchId).find(item=>item.id===jobId);
+        if(!job||job.state!=="Failed")throw new Error("Selecione um trabalho com falha.");
+        if(job.completedOutputs.includes("script"))throw new Error("O roteiro já foi concluído. Use a revisão de roteiro para preservar a versão aprovada.");
+        const template=resolveTemplate(patch.templateId,patch.version);
+        const change=(current:Config)=>configSchema.parse({...current,scriptTemplate:{...current.scriptTemplate,
+          templateId:template.id,version:template.version,creatorInformation:patch.creatorInformation,
+          creatorProfileRef:undefined,shareCreatorProfileForScript:false}});
+        const next=change(job.config);
+        const source=next.inputs.script&&existsSync(next.inputs.script)?readFileSync(next.inputs.script,"utf8"):undefined;
+        const issues=templateInputIssues(next,template,source);
+        if(issues.length)return response<null>(null,{status:"blocked",blockingIssues:issues});
+        const project=change(getConfig(job.projectId));
+        writeJson(configPath(job.projectId),project);
+        store.updateFailedScriptConfig(batchId,jobId,next);
+        return response({projectId:job.projectId,jobId});
+      }catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}
+      finally{store.close();}
+    },
     report: (id: string) => { const store = new BatchStore(); try { return response(store.report(id)); } finally { store.close(); } },
     run: async (id: string, worker: Parameters<BatchStore["run"]>[1], maxConcurrency?: number) => {
       const resourceSettings=settingsStore.get().resources;const globalLimit=resourceSettings.maxConcurrentProjects;const store = new BatchStore(); try { const batch=store.get(id);const effectiveLimit=effectiveBatchConcurrency(globalLimit,batch.defaults.maxConcurrentProjects,maxConcurrency);return response(await store.run(id, worker, effectiveLimit,{tts:resourceSettings.maxConcurrentTts,ffmpeg:resourceSettings.maxConcurrentFfmpeg,remotion:resourceSettings.maxConcurrentRemotion})); } finally { store.close(); }

@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { hasPersonalExperience } from "./personal-experience.ts";
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -183,7 +184,7 @@ export class ScriptTemplateStore {
   list(options:{includeArchived?:boolean}={}) {
     const rows=this.db.prepare("SELECT t.id,t.name,t.current_version AS version,t.active,t.created_at AS createdAt,t.updated_at AS updatedAt,v.document FROM script_templates t JOIN script_template_versions v ON v.template_id=t.id AND v.version=t.current_version WHERE t.active=1 OR ?=1 ORDER BY t.active DESC,t.name COLLATE NOCASE").all(options.includeArchived?1:0) as
       {id: string; name: string; version: number; active: number; createdAt: string; updatedAt: string;document:string}[];
-    return rows.map(({document,...row})=>{const template=scriptTemplateSchema.parse(JSON.parse(document));return{...row,...(template.creatorProfileRef?{creatorProfileRef:template.creatorProfileRef}:{})};});
+    return rows.map(({document,...row})=>{const template=scriptTemplateSchema.parse(JSON.parse(document));return{...row,contentCategory:template.contentCategory,...(template.creatorProfileRef?{creatorProfileRef:template.creatorProfileRef}:{})};});
   }
   versions(id:string) {
     if(!this.db.prepare("SELECT id FROM script_templates WHERE id=?").get(id))throw new Error(`Template not found: ${id}`);
@@ -422,6 +423,13 @@ function retentionPlan(template: ScriptTemplate, sections: GeneratedSection[], o
   return {opening, intermediate: hooks, closing};
 }
 
+export function templateInputIssues(config:Config,template:ScriptTemplate,sourceScript?:string):string[]{
+  const personalMaterial=[config.scriptTemplate.creatorInformation,template.creatorInformation,sourceScript].some(hasPersonalExperience)
+    || Boolean(config.scriptTemplate.creatorProfileRef||template.creatorProfileRef);
+  return template.contentCategory==="personal-experience"&&!personalMaterial
+    ?[`O template '${template.name}' precisa de um relato pessoal fornecido pelo usuário. Descreva uma experiência concreta em primeira pessoa ou selecione outro template, como Storytelling.`]:[];
+}
+
 export async function generateTemplateScript(config: Config, template: ScriptTemplate, research: Research | undefined,
   signal: AbortSignal, override?: Llm, sourceScript?: string): Promise<TemplateScriptResult> {
   const creatorContext=resolveScriptCreatorProfile(config,template);
@@ -429,9 +437,11 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
   if (template.researchRequirements.mode === "required" && !research) throw new Error(`Template '${template.name}' requires validated research before script generation.`);
   const creatorInformation = config.scriptTemplate.creatorInformation || template.creatorInformation;
   const personalMaterialAvailable = Boolean(creatorInformation.trim() || config.scriptTemplate.instructions.trim() || sourceScript?.trim());
-  if (template.contentCategory === "personal-experience" && !personalMaterialAvailable) {
-    throw new Error(`Template '${template.name}' requires user-provided personal experience details before generation.`);
-  }
+  const inputIssues=templateInputIssues(config,{...template,creatorProfileRef:undefined},
+    sourceScript);
+  if(template.contentCategory==="personal-experience"&&!hasPersonalExperience(creatorInformation)&&!hasPersonalExperience(sourceScript))
+    inputIssues.push("O relato pessoal precisa incluir uma experiência concreta em primeira pessoa.");
+  if(inputIssues.length)throw new Error(`Template '${template.name}' requires user-provided personal experience details before generation. ${inputIssues.join(" ")}`);
   if (research && research.sources.length < template.researchRequirements.minimumSources) {
     throw new Error(`Template '${template.name}' requires at least ${template.researchRequirements.minimumSources} source(s); found ${research.sources.length}.`);
   }
@@ -442,7 +452,10 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
   const allFacts = research?.narrativeFacts ?? [];
   const excludedFactIds = new Set(research?.excludedClaims.map(({fact}) => fact.id) ?? []);
   const eligibleFacts = allFacts.filter(({id}) => !excludedFactIds.has(id));
-  const preferredFactCount = config.researchAssessment.preferredFactCount;
+  // The preferred count is a selection hint. Longer scripts can draw on the
+  // rest of the already reviewed registry without requiring additional facts.
+  const preferredFactCount = Math.max(config.researchAssessment.preferredFactCount,
+    Math.min(100,Math.ceil(config.duration/20)));
   const facts = selectResearchFacts(eligibleFacts,research?.coverageAreas??[],preferredFactCount);
   const expectedIntermediate = template.hooks.policy === "fixed-intermediate-count" ? template.hooks.intermediateCount
     : template.hooks.policy === "automatic" ? template.hooks.intermediateCount || Math.max(1, Math.floor((sections.length - 1) / 3))
@@ -498,20 +511,22 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
   const localContextLimit=config.providers.llm === "ollama" ? Math.min(config.providers.contextLimitTokens, Number(process.env.DVS_OLLAMA_CONTEXT_SIZE ?? 4096)) : undefined;
   const useSectionBatches=(config.providers.llm === "groq" && generationEstimate.totalTokens > 6400) ||
     (config.providers.llm === "ollama" && generationEstimate.totalTokens > (localContextLimit ?? 4096));
-  if(useSectionBatches && (!research || !facts.length)) throw new Error("The configured local context requires section-by-section generation, but no reviewed research claims are available to safely plan the script.");
+  const useEvidenceSectionBatches=useSectionBatches&&Boolean(research&&facts.length);
+  if(useSectionBatches&&!useEvidenceSectionBatches&&template.researchRequirements.mode==="required")
+    throw new Error("Reviewed research claims are required to plan this template safely.");
   if (config.providers.llm === "groq" && generationEstimate.totalTokens > 6400) {
     if (!research || !facts.length) throw new Error(`Template request is estimated at ${generationEstimate.totalTokens} tokens (${generationEstimate.inputTokens} input + ${generationEstimate.outputTokens} output), above the shared Groq 6400 TPM operating target; no request was sent.`);
   }
   let generationResponse: Awaited<ReturnType<Llm["generate"]>>;
   let generated: z.infer<typeof responseSchema>;
-  if (useSectionBatches && research && facts.length) {
+  if (useSectionBatches) {
     const expectedOpening=["opening-only","automatic","fixed-intermediate-count","section-based"].includes(template.hooks.policy) ||
       (template.hooks.policy==="custom"&&template.hooks.openingTypes.length>0);
     const expectedClosing=template.hooks.closingTypes.length>0||template.hooks.customHooks.some(({type})=>type==="closing-hook");
     const openingTypes=(template.hooks.openingTypes.length?template.hooks.openingTypes:["opening-hook"]) as [typeof hookTypes[number],...typeof hookTypes[number][]];
     const closingTypes=(template.hooks.closingTypes.length?template.hooks.closingTypes:["closing-hook"]) as [typeof hookTypes[number],...typeof hookTypes[number][]];
     const intermediateTypes=(template.hooks.intermediateTypes.length?template.hooks.intermediateTypes:["curiosity-gap"]) as [typeof hookTypes[number],...typeof hookTypes[number][]];
-    const targetSeconds=config.scriptTemplate.targetDurationSeconds??template.defaultTargetDurationSeconds;
+    const targetSeconds=config.scriptTemplate.targetDurationSeconds??config.duration;
     const targetSpeakingRate=config.scriptTemplate.speakingRateWpm??template.speakingRateWpm;
     // Match the requested narration duration at the configured speaking rate.
     // The prior 1.2 multiplier over-targeted scripts by 20% (for example,
@@ -543,15 +558,17 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
       hooks:[template.hooks.policy,template.hooks.intermediateCount,template.hooks.openingTypes,template.hooks.closingTypes],
       facts:facts.map(({id,heading})=>[id,heading[language].slice(0,55)]),
       coverage:(research?.coverageAreas??[]).map(({id,factIds:areaFactIds})=>[id,areaFactIds.filter((factId)=>facts.some(({id})=>id===factId))]),
-      excluded:research.excludedClaims.map(({fact})=>fact.id),
-      conflicts:research.decisions.map(({key,strategy,approvedClaimId,excludedFactIds})=>[key,strategy,approvedClaimId,excludedFactIds]),
-      instructions:[template.customInstructions,config.scriptTemplate.instructions].filter(Boolean).join(" ").slice(0,250)});
+      excluded:(research?.excludedClaims??[]).map(({fact})=>fact.id),
+      conflicts:(research?.decisions??[]).map(({key,strategy,approvedClaimId,excludedFactIds})=>[key,strategy,approvedClaimId,excludedFactIds]),
+      creatorInformation:creatorInformation.slice(0,1200),sourceScript:sourceScript?.slice(0,1200),
+      instructions:[template.customInstructions,config.scriptTemplate.instructions].filter(Boolean).join(" ").slice(0,500)});
     const outlineSystem=language === "en"
       ? "Plan a coherent documentary narrative using only the supplied verified facts. Do not invent facts or present reconstructions as archival footage. Return JSON matching the schema."
       : language === "es" ? "Planifica una narración documental coherente utilizando solo los hechos verificados suministrados. No inventes hechos ni presentes reconstrucciones como material de archivo. Devuelve JSON según el esquema."
         : "Plane uma narrativa documental em sequência, usando só os fatos verificados fornecidos. Não invente fatos nem trate reconstruções como arquivo. Retorne JSON conforme o esquema.";
     const outlineSchemaJson=z.toJSONSchema(outlineSchema);
-    const outlineOutputTokenLimit=config.providers.llm === "ollama"?1600:900;
+    const outlineOutputTokenLimit=config.providers.llm === "ollama"?Math.min(1600,Math.max(600,(localContextLimit??4096)-estimateCloudRequestTokens({
+      prompt:outlinePrompt,systemInstruction:outlineSystem,schema:outlineSchemaJson,maxOutputTokens:0}).inputTokens-100)):900;
     const outlineEstimate=estimateCloudRequestTokens({prompt:outlinePrompt,systemInstruction:outlineSystem,schema:outlineSchemaJson,maxOutputTokens:outlineOutputTokenLimit});
     const outlineLimit=config.providers.llm === "groq" ? 6400 : localContextLimit ?? config.providers.contextLimitTokens;
     if(outlineEstimate.totalTokens>outlineLimit)throw new Error(`Narrative outline is estimated at ${outlineEstimate.totalTokens} tokens (${outlineEstimate.inputTokens} input + ${outlineOutputTokenLimit} output), above the configured ${config.providers.llm} request limit ${outlineLimit}; no request was sent.`);
@@ -567,10 +584,17 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
     const plansBySection = new Map<string,{templateSectionId:string;factIds:string[]}[]>();
     for(const row of outline.sectionFactPlans)plansBySection.set(row.templateSectionId,[...(plansBySection.get(row.templateSectionId)??[]),row]);
     const missingSections=sections.filter(({id,required})=>required&&!plansBySection.has(id));
-    if(missingSections.length)throw new Error("Narrative plan omitted required template sections: "+missingSections.map(({id})=>id).join(", "));
-    const plannedFacts=outline.sectionFactPlans.flatMap(({factIds:ids})=>ids);
-    if(plannedFacts.some((id)=>!facts.some(({id:known})=>id===known)))
-      throw new Error("Narrative plan invented a research fact ID.");
+    if(missingSections.length){
+      generationWarnings.push("Restored omitted template section plans: "+missingSections.map(({id})=>id).join(", "));
+      for(const {id} of missingSections)outline.sectionFactPlans.push({templateSectionId:id,factIds:[]});
+    }
+    outline.sectionFactPlans=sections.flatMap(({id})=>outline.sectionFactPlans.filter(row=>row.templateSectionId===id).slice(0,1));
+    const knownFacts=new Set(facts.map(({id})=>id));
+    const unknownFacts=outline.sectionFactPlans.flatMap(({factIds})=>factIds.filter(id=>!knownFacts.has(id)));
+    if(unknownFacts.length){
+      generationWarnings.push(`Removed ${unknownFacts.length} unrecognized fact reference(s) from the outline. Only reviewed evidence can be assigned.`);
+      for(const row of outline.sectionFactPlans)row.factIds=[...new Set(row.factIds.filter(id=>knownFacts.has(id)))];
+    }
     const sectionPlans=outline.sectionFactPlans.map((plan,index)=>{
       const definition=sections.find(({id})=>id===plan.templateSectionId);
       if(definition?.position.last&&!plan.factIds.length){
@@ -597,7 +621,7 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
       const assignedFactIds=assignedSection.factIds;
       const assignedFactIdSchema=assignedFactIds.length?z.enum(assignedFactIds as [string,...string[]]):z.string();
       const groupSchema=z.strictObject({sections:z.array(z.strictObject({templateSectionId:z.literal(assignedSection.templateSectionId),heading:safeText.max(120),
-        narration:z.array(safeText.max(2000)).max(12),factIds:z.array(assignedFactIdSchema).length(assignedFactIds.length)})).length(1)});
+        narration:z.array(safeText.max(2000)).max(12).describe("Return a complete spoken paragraph for every non-marker section."),factIds:z.array(assignedFactIdSchema).length(assignedFactIds.length)})).length(1)});
       const groupTask=language === "en"
         ? "Write only the assigned sections in natural American English. Keep each section within 10% of its targetWordCount; if your draft is longer, condense it before returning. Develop the assigned facts through source-supported context, documented consequences, attributed perspectives, source limitations and clear transitions; use several concise paragraphs when the target calls for them. Use only assigned facts and directly supplied context; every factual sentence must be supported. Invent no scene, private thought, dialogue, sensory detail, setting, exact date, name, number or causal link. Do not claim what historians argue, what nations learned, what a conflict symbolizes, or what caused an event unless the supplied evidence states it. Never include fact IDs, JSON/schema directions, production instructions or this prompt in narration. Avoid repetition and filler. If assigned evidence cannot sustain the target, write less rather than speculate. Return exact assigned factIds. Hook/CTA markers may have empty narration."
         : language === "es" ? "Escribe solo las secciones asignadas, en orden y en español natural, con tono documental y ritmo coherentes. Procura alcanzar la cantidad aproximada de palabras habladas sin repetición ni relleno. Desarrolla los hechos asignados mediante contexto sustentado, causalidad demostrada, consecuencias humanas documentadas, incertidumbres de las fuentes y transiciones. Añade ningún detalle, fecha, número, persona, cita o fuente sin apoyo. Si la evidencia no sostiene la duración, no especules ni rellenes. Los marcadores CTA/gancho pueden tener narración vacía. Reutiliza exactamente los factIds asignados."
@@ -612,7 +636,8 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
         evidence:groupFacts.map(({id,heading,copy,sourceIds})=>({id,heading:heading[language],evidence:copy[language],sourceIds})),
         supportingContext:config.providers.llm === "ollama" ? [] : selectedContext.filter(({sourceIds})=>sourceIds.some((id)=>groupSourceIds.has(id)))
           .slice(0,3).map(({id,title,copy})=>({id,title:title.slice(0,100),context:copy[language].slice(0,220)})),
-        approvedDisputedClaims:(research.approvedDisputedClaims??[]).filter(({sourceIds})=>sourceIds.some((id)=>groupSourceIds.has(id))
+        creatorInformation,sourceScriptToRevise:sourceScript,
+        approvedDisputedClaims:(research?.approvedDisputedClaims??[]).filter(({sourceIds})=>sourceIds.some((id)=>groupSourceIds.has(id))
           ).map(({id,heading,copy,sourceIds})=>({id,heading:heading[language],supportedApproximation:copy[language],sourceIds})),
         narrativeContinuity:continuitySummaries.slice(-2).map((entry)=>({...entry,instruction:"Editorial continuity aid only; not a source of factual evidence. Do not repeat it verbatim."})),
         customInstructions:[template.customInstructions,template.researchRequirements.instructions,config.scriptTemplate.instructions].filter(Boolean).join(" ").slice(0,1000)});
@@ -628,12 +653,60 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
       const groupOutputTokenLimit=Math.min(preferredGroupOutputLimit,groupAvailableOutput);
       if(groupOutputTokenLimit<300)throw new Error(`Script section ${group[0]!.templateSectionId} requires ${groupInputTokens} input tokens; shorten supplied research context before generation.`);
       if(groupOutputTokenLimit<preferredGroupOutputLimit)generationWarnings.push(`Script section ${group[0]!.templateSectionId} output allowance was reduced from ${preferredGroupOutputLimit} to ${groupOutputTokenLimit} tokens to fit the configured ${config.providers.llm} context/request limit.`);
-      const generatedGroup=groupSchema.parse((await llm.generate(groupPrompt,signal,z.toJSONSchema(groupSchema),{
-        task:"scriptGeneration",temperature:config.providers.temperature,maxOutputTokens:groupOutputTokenLimit,
-        systemInstruction:generationSystemInstruction})).output);
+      let generatedGroup: z.infer<typeof groupSchema> | undefined;
+      const markerIds=new Set(["opening-cta","closing-cta","opening-hook","intermediate-hooks"]);
+      for(let attempt=0;attempt<3;attempt++){
+        const requestPrompt=attempt===0?groupPrompt:JSON.stringify({...JSON.parse(groupPrompt),
+          repairInstruction:"The previous response omitted narration. Return at least one complete spoken paragraph for this section. Use only supplied evidence or user context."});
+        const candidate=groupSchema.parse((await llm.generate(requestPrompt,signal,z.toJSONSchema(groupSchema),{
+          task:"scriptGeneration",temperature:config.providers.temperature,maxOutputTokens:groupOutputTokenLimit,
+          systemInstruction:generationSystemInstruction})).output);
+        if(candidate.sections.every(row=>row.narration.length>0||markerIds.has(row.templateSectionId))){
+          generatedGroup=candidate;break;
+        }
+        generationWarnings.push(`Retried empty narration for section ${assignedSection.templateSectionId}.`);
+      }
+      if(!generatedGroup){
+        // Reuse the exact reviewed evidence when a local model returns an empty
+        // section. Never turn an invented identifier into a source.
+        if(groupFacts.length){
+          generatedGroup={sections:[{templateSectionId:assignedSection.templateSectionId,
+            heading:sections.find(s=>s.id===assignedSection.templateSectionId)!.name,
+            narration:groupFacts.map(f=>f.copy[language].slice(0,1800)).slice(0,12),factIds:assignedFactIds}]};
+          generationWarnings.push(`Section ${assignedSection.templateSectionId} used reviewed source text after empty model responses.`);
+        }else{
+          const plain=await llm.generate(JSON.stringify({task:"Write one spoken paragraph only for this script section. Return narration text only. Do not invent personal experiences or factual claims.",
+            topic:config.topic,language,section:sections.find(s=>s.id===assignedSection.templateSectionId)?.generationInstructions,
+            creatorInformation,sourceScript}),signal,undefined,{task:"scriptGeneration",maxOutputTokens:groupOutputTokenLimit});
+          const narration=typeof plain.output==="string"?plain.output.trim():"";
+          if(!narration||productionMetaNarrationSentences([narration]).length)throw new Error(`Section ${assignedSection.templateSectionId} has no usable narration.`);
+          generatedGroup={sections:[{templateSectionId:assignedSection.templateSectionId,
+            heading:sections.find(s=>s.id===assignedSection.templateSectionId)!.name,narration:[narration.slice(0,1800)],factIds:[]}]};
+          generationWarnings.push(`Section ${assignedSection.templateSectionId} used a plain-text recovery request.`);
+        }
+      }
       for(const row of generatedGroup.sections){
         const meta=productionMetaNarrationSentences(row.narration);
         if(meta.length)throw new Error(`Section '${row.templateSectionId}' contains production instructions or schema text in spoken narration: ${meta.slice(0,2).join(" | ")}`);
+      }
+      // Small local models often answer with a single sentence despite the
+      // requested section length. Request a bounded continuation using the same
+      // evidence, and retain only genuinely new spoken paragraphs.
+      if(config.providers.llm==="ollama"&&!markerIds.has(assignedSection.templateSectionId)&&wordsForSection>=60){
+        const row=generatedGroup.sections[0]!;
+        for(let attempt=0;attempt<2&&wordCount(row.narration.join(" "))<wordsForSection*.75;attempt++){
+          const continuation=await llm.generate(JSON.stringify({...JSON.parse(groupPrompt),
+            task:"Continue this section with new spoken paragraphs. Develop the supplied evidence or user context in detail. Do not repeat existing text or invent facts. Return narration text only.",
+            existingNarration:row.narration,remainingWords:Math.max(20,wordsForSection-wordCount(row.narration.join(" ")))}),
+            signal,undefined,{task:"scriptGeneration",maxOutputTokens:groupOutputTokenLimit,systemInstruction:generationSystemInstruction});
+          const text=typeof continuation.output==="string"?continuation.output.trim():"";
+          if(!text||productionMetaNarrationSentences([text]).length)break;
+          const normalized=(s:string)=>s.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+          const existing=normalized(row.narration.join(" "));
+          const additions=text.split(/\n+/u).map(s=>s.trim()).filter(s=>s.length>0&&s.length<=1800&&!existing.includes(normalized(s)));
+          if(!additions.length||row.narration.length+additions.length>12)break;
+          row.narration.push(...additions);
+        }
       }
       for(const row of generatedGroup.sections){
         const planned=group.find(({templateSectionId})=>templateSectionId===row.templateSectionId)?.factIds??[];
@@ -704,6 +777,19 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
       throw new Error(`Template section '${definition.name}' repetition count ${count} is outside ${definition.minRepetitions}..${definition.maxRepetitions ?? "unbounded"}.`);
     }
   }
+  const seenHookTexts=new Set<string>();
+  generated.intermediateHooks=generated.intermediateHooks.map((hook,index)=>{
+    const key=hook.text.trim().normalize("NFD").toLocaleLowerCase();
+    if(seenHookTexts.has(key)||key===generated.openingHook?.text.trim().normalize("NFD").toLocaleLowerCase()||
+      key===generated.closingHook?.text.trim().normalize("NFD").toLocaleLowerCase()){
+      const alternatives=language==="pt"?["Que contexto ajuda a entender essa passagem?","Como essa perspectiva muda a leitura do que veio antes?","Que questões permanecem em aberto?","Quais limites aparecem nas fontes?"]:
+        language==="es"?["¿Qué contexto ayuda a entender este pasaje?","¿Cómo cambia esta perspectiva la lectura anterior?","¿Qué preguntas siguen abiertas?","¿Qué límites presentan las fuentes?"]:
+          ["What context helps explain this passage?","How does this perspective change the earlier account?","Which questions remain open?","What limits do the sources reveal?"];
+      const text=alternatives[index%alternatives.length]!;
+      generationWarnings.push("Replaced a repeated intermediate hook with a distinct question.");return {...hook,text,questionId:undefined};
+    }
+    seenHookTexts.add(key);return hook;
+  });
   const retention = retentionPlan(template, generated.sections, generated.openingHook, generated.intermediateHooks, generated.closingHook, generated.narrativeQuestions);
   const allowedOpeningTypes = [...template.hooks.openingTypes, ...template.hooks.customHooks.filter(({type}) => type === "opening-hook").map(({type}) => type)];
   const allowedClosingTypes = [...template.hooks.closingTypes, ...template.hooks.customHooks.filter(({type}) => type === "closing-hook").map(({type}) => type)];
@@ -780,13 +866,14 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
   const structured: StructuredTemplateScript = {template, hooks: retention, narrativeQuestions: generated.narrativeQuestions,
     cta: {spoken: spokenCtas, links: template.cta.links}, sections: sectionMetadata, cleanNarration,
     factualReview: {researchUsed: Boolean(research), warnings}};
+  const requestedDuration=config.scriptTemplate.targetDurationSeconds??config.duration;
   const estimatedSeconds = Math.round(wordCount(cleanNarration) / (config.scriptTemplate.speakingRateWpm ?? template.speakingRateWpm) * 60);
   const draft: Draft = {topic: config.topic, language, audience: template.targetAudience || config.audience, style: template.narrationStyle,
     sections: scriptSections, origin: "generated", usage: undefined,
     research: {warnings, decisions: research?.decisions ?? [], approvedDisputedClaims: research?.approvedDisputedClaims ?? []},
-    durationAssessment: {targetSeconds: config.scriptTemplate.targetDurationSeconds ?? template.defaultTargetDurationSeconds,
-      estimatedSeconds, recommendShorterVideo: estimatedSeconds < (config.scriptTemplate.targetDurationSeconds ?? template.defaultTargetDurationSeconds) * .75,
-      ...(estimatedSeconds < (config.scriptTemplate.targetDurationSeconds ?? template.defaultTargetDurationSeconds) * .75
+    durationAssessment: {targetSeconds: requestedDuration,
+      estimatedSeconds, recommendShorterVideo: estimatedSeconds < requestedDuration * .75,
+      ...(estimatedSeconds < requestedDuration * .75
         ? {recommendation: "The script is shorter than the selected template target. Expand only with supported research or user material; otherwise reduce the target duration."} : {})}};
   let validationUsage: unknown;
   if (research) {
@@ -951,8 +1038,9 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
         for(const section of affected){
           const issues=remainingDetails.filter(({sectionId})=>sectionId===section.id);if(!issues.length)continue;
           const immutable=immutableFor(section.id);const protectedText=new Set([immutable.opening,immutable.closing,...immutable.intermediate,...immutable.ctas].filter((value):value is string=>Boolean(value)));
-          const cleaned=removeUnsupportedSentences(section.narration,issues.map(({claim})=>claim),protectedText);
-          if(cleaned.matchedClaims.length!==issues.length)throw new Error(`Could not safely match every unsupported claim to an exact sentence in ${section.id}; details: ${JSON.stringify(issues)}`);
+          const claims=[...new Set(issues.map(({claim})=>claim))];
+          const cleaned=removeUnsupportedSentences(section.narration,claims,protectedText);
+          if(cleaned.matchedClaims.length!==claims.length)throw new Error(`Could not safely match every unsupported claim to an exact sentence in ${section.id}; details: ${JSON.stringify(issues)}`);
           if(cleaned.protectedClaims.length){
             const replacedHooks=new Map<string,string>();
             for(const {sentence} of cleaned.protectedMatches){
@@ -1004,6 +1092,33 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
       unsupported=[];
     }
     if (unsupported.length) throw new Error("Template script validation found unsupported sections: " + unsupported.join(", "));
+  }
+  // Local models can remove most of a historical script during repeated
+  // factual review. Recover a traceable draft from the reviewed source copy,
+  // keeping each claim once and retaining its original source references.
+  const targetDuration=draft.durationAssessment.targetSeconds;
+  const rate=config.scriptTemplate.speakingRateWpm??template.speakingRateWpm;
+  if(config.providers.llm==="ollama"&&research&&wordCount(structured.cleanNarration)/rate*60<targetDuration*.75){
+    const eligible=facts.filter(f=>f.copy[language].trim()&&!productionMetaNarrationSentences([f.copy[language]]).length);
+    const spoken=structured.sections.filter(s=>!["opening-cta","closing-cta","opening-hook","intermediate-hooks"].includes(s.id));
+    const sourceWords=eligible.reduce((n,f)=>n+wordCount(f.copy[language]),0);
+    if(spoken.length&&sourceWords>wordCount(structured.cleanNarration)){
+      const groups=spoken.map(()=>[] as typeof eligible);
+      eligible.forEach((fact,index)=>groups[Math.min(groups.length-1,Math.floor(index*groups.length/eligible.length))]!.push(fact));
+      for(const section of structured.sections){
+        const index=spoken.indexOf(section);
+        const assigned=index>=0?groups[index]??[]:[];
+        section.narration=assigned.map(f=>f.copy[language]);
+        section.spokenText=section.narration.join(" ").trim();
+        section.factIds=assigned.map(f=>f.id);
+        section.sourceIds=[...new Set(assigned.flatMap(f=>f.sourceIds))];
+        const target=draft.sections.find(s=>s.id===section.id);
+        if(target){target.paragraphs=section.narration;target.facts=section.factIds;target.sourceIds=section.sourceIds;}
+      }
+      structured.cleanNarration=structured.sections.map(s=>s.spokenText).filter(Boolean).join("\n\n");
+      const note="Recovered a source-text draft after local revision shortened the script. Review narrative flow and duration before production.";
+      warnings.push(note);structured.factualReview.warnings.push(note);
+    }
   }
   const finalWordCount=wordCount(structured.cleanNarration);
   const finalEstimatedSeconds=Math.round(finalWordCount/(config.scriptTemplate.speakingRateWpm??template.speakingRateWpm)*60);

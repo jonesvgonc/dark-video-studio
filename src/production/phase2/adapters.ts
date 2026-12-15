@@ -233,7 +233,13 @@ async function ollamaChat(fetcher: typeof fetch, endpoint: URL, body: unknown, s
     throw new Retryable("Ollama provider is unavailable");
   }
   if (response.status === 429 || response.status >= 500) throw new Retryable("Ollama returned HTTP " + response.status);
-  if (!response.ok) throw new ProviderHttpError(response.status);
+  if (!response.ok) {
+    if(response.status===404){
+      const selected=z.object({model:z.string()}).safeParse(body);
+      throw new Error(`Ollama returned HTTP 404 at ${endpoint.origin}${endpoint.pathname}${selected.success?` for model '${selected.data.model}'`:""}. Select an installed model in Settings or the project configuration.`);
+    }
+    throw new ProviderHttpError(response.status);
+  }
   if (response.headers.get("content-type")?.includes("application/json")) {
     const result = z.record(z.string(), z.unknown()).parse(await response.json());
     const message = z.object({ content: z.string().optional() }).passthrough().optional().parse(result.message);

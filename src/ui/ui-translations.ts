@@ -610,7 +610,7 @@ export const localizedInterfaceStrings:Record<string,Record<InterfaceLocale,stri
   "main.c5d94e10245b":{"en-US":"The states and details shown come from the persisted queue.","pt-BR":"Os estados e detalhes mostrados vêm da fila persistida.","es-ES":"Los estados y detalles mostrados provienen de la cola persistente.","fr-FR":"Les états et les détails affichés proviennent de la file persistante."},
   "main.c764f8c3621f":{"en-US":"Approve","pt-BR":"Aprovar","es-ES":"Aprobar","fr-FR":"Approuver"},
   "main.c60273b58c27":{"en-US":"jobs ·","pt-BR":"jobs ·","es-ES":"trabajos ·","fr-FR":"tâches ·"},
-  "main.e6d1092decdc":{"en-US":"Try again","pt-BR":"Tentar falhas","es-ES":"Intentar de nuevo","fr-FR":"Réessayer"},
+  "main.e6d1092decdc":{"en-US":"Try again","pt-BR":"Tentar novamente","es-ES":"Intentar de nuevo","fr-FR":"Réessayer"},
   "main.24bc5ff666f7":{"en-US":"Open complete queue","pt-BR":"Abrir fila completa","es-ES":"Abrir cola completa","fr-FR":"Ouvrir la file complète"},
   "main.dd6378cf3381":{"en-US":"Providers","pt-BR":"Provedores","es-ES":"Proveedores","fr-FR":"Fournisseurs"},
   "main.7d7bcffbff1d":{"en-US":"Text Intelligence","pt-BR":"Inteligência de texto","es-ES":"Inteligencia de texto","fr-FR":"Intelligence de texte"},

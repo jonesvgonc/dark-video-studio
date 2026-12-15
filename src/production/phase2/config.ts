@@ -97,6 +97,8 @@ export const configSchema = z.strictObject({
   audioProcessingProfileRef: z.strictObject({id:safeId,version:z.number().int().positive()}).optional(),
   visualQualityPresetRef: z.strictObject({id:safeId,version:z.number().int().positive()}).optional(),
   renderAuthorization: z.enum(["approval-required", "authorized-direct-final"]).default("approval-required"),
+  scriptApproval: z.strictObject({shorterDurationSeconds:z.number().int().min(15).max(7200),
+    scriptDigest:z.string().regex(/^[a-f0-9]{64}$/),approvedAt:z.iso.datetime()}).optional(),
   duration: z.number().int().min(20).max(900).default(60),
   audience: z.string().trim().min(1).max(120).default("general"),
   style: z.enum(["cinematic", "investigative", "neutral"]).default("cinematic"),

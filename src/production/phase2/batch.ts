@@ -383,6 +383,13 @@ export class BatchStore {
     for(const row of active)if(row.worker_pid){try{process.kill(row.worker_pid,"SIGTERM");}catch{/* worker exited */}}
     const now=new Date().toISOString();this.db.prepare("UPDATE batch_jobs SET state='Cancelled',ended_at=?,updated_at=?,manager_pid=NULL,worker_pid=NULL WHERE batch_id=? AND state NOT IN ('Completed','Failed','Cancelled') AND (? IS NULL OR id=?)").run(now,now,id,job??null,job??null);this.event(id,job??null,"Cancelled");this.updateBatch(id);}
   retryFailed(id:string,job?:string){const now=new Date().toISOString();this.db.prepare("UPDATE batch_jobs SET state='Ready',ended_at=NULL,updated_at=?,error=NULL WHERE batch_id=? AND state='Failed' AND (? IS NULL OR id=?)").run(now,id,job??null,job??null);this.event(id,job??null,"RetryFailed");this.updateBatch(id);}
+  updateFailedScriptConfig(batch:string,id:string,config:Config){
+    const row=this.db.prepare("UPDATE batch_jobs SET config=?,updated_at=?,fingerprint=? WHERE batch_id=? AND id=? AND state IN ('Failed','Ready','Paused')")
+      .run(JSON.stringify(config),new Date().toISOString(),batchFingerprint(config),batch,id);
+    if(!row.changes)throw new Error("Select a ready, failed or paused job before changing its configuration.");
+    this.event(batch,id,"ScriptConfigurationUpdated");
+  }
+  prepareRetry(id:string,job:string){const now=new Date().toISOString();const row=this.db.prepare("UPDATE batch_jobs SET state='Ready',ended_at=NULL,updated_at=?,error=NULL,next_available_at=NULL WHERE batch_id=? AND id=? AND state IN ('Failed','AwaitingApproval')").run(now,id,job);if(!row.changes)throw new Error("Select a failed or approval-waiting job before preparing it for retry.");this.event(id,job,"RetryPrepared");this.updateBatch(id);}
   errorHistory(limit=50){if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw new Error("Error history limit must be between 1 and 100");return this.db.prepare(`SELECT id AS jobId,batch_id AS batchId,project_id AS projectId,state,updated_at AS occurredAt,error,stage_progress AS stageProgress
     FROM batch_jobs WHERE error IS NOT NULL OR state IN ('Failed','WaitingForConfiguration','WaitingForAuthorization','WaitingForQuota','WaitingForProvider')
     ORDER BY updated_at DESC,id LIMIT ?`).all(limit) as {jobId:string;batchId:string;projectId:string;state:BatchState;occurredAt:string;error:string|null;stageProgress:string|null}[];}

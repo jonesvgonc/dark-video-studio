@@ -140,28 +140,24 @@ export async function checkComfyUI(url = defaultComfyUrl, requested?: string) {
   const endpoint = comfyUrl.parse(url);
   const models: string[] = [];
   let reachable=false;
-  try {
-    const response = await request(endpoint, "/object_info/CheckpointLoaderSimple", { signal: AbortSignal.timeout(5000) });
-    reachable=true;
-    const parsed = z.object({CheckpointLoaderSimple: z.object({
-      input: z.object({required: z.object({ckpt_name: z.tuple([z.array(z.string())], z.unknown())})}),
-    })}).parse(await response.json());
-    models.push(...parsed.CheckpointLoaderSimple.input.required.ckpt_name[0]);
-  } catch {
-    try{
-      const response=await request(endpoint,"/object_info/UNETLoader",{signal:AbortSignal.timeout(5000)});
-      reachable=true;
+  const probes=[
+    async()=>{const response=await request(endpoint,"/object_info/CheckpointLoaderSimple",{signal:AbortSignal.timeout(5000)});
+      const parsed=z.object({CheckpointLoaderSimple:z.object({input:z.object({required:z.object({ckpt_name:z.tuple([z.array(z.string())],z.unknown())})})})}).parse(await response.json());
+      return parsed.CheckpointLoaderSimple.input.required.ckpt_name[0];},
+    async()=>{const response=await request(endpoint,"/object_info/UNETLoader",{signal:AbortSignal.timeout(5000)});
       const parsed=z.object({UNETLoader:z.object({input:z.object({required:z.object({unet_name:z.tuple([z.array(z.string())],z.unknown())})})})}).parse(await response.json());
-      models.push(...parsed.UNETLoader.input.required.unet_name[0]);
-    }catch{return { available: false, reachable, endpoint, models, requirement: "ComfyUI with a supported checkpoint or diffusion model loader at " + endpoint };}
-  }
-  const model = requested ? models.find((entry) => entry === requested) : models.length === 1 ? models[0] : undefined;
+      return parsed.UNETLoader.input.required.unet_name[0];},
+  ];
+  for(const probe of probes){try{models.push(...await probe());reachable=true;}catch{/* other loader may still provide models */}}
+  const uniqueModels=[...new Set(models)];
+  if(!reachable)return {available:false,reachable,endpoint,models:uniqueModels,requirement:"ComfyUI with a supported checkpoint or diffusion model loader at "+endpoint};
+  const model = requested ? uniqueModels.find((entry) => entry === requested) : uniqueModels.length === 1 ? uniqueModels[0] : undefined;
   if (!model) {
     const requirement = requested ? "ComfyUI checkpoint not found: " + requested
-      : models.length ? "Select a ComfyUI model with --checkpoint" : "Install a compatible ComfyUI checkpoint or diffusion model";
-    return { available: false, reachable, endpoint, models, requirement };
+      : uniqueModels.length ? "Select a ComfyUI model with --checkpoint" : "Install a compatible ComfyUI checkpoint or diffusion model";
+    return { available: false, reachable, endpoint, models:uniqueModels, requirement };
   }
-  return { available: true, reachable, endpoint, model, models, requirement: "Local ComfyUI API and selected checkpoint" };
+  return { available: true, reachable, endpoint, model, models:uniqueModels, requirement: "Local ComfyUI API and selected checkpoint" };
 }
 
 const outputImage = z.object({ filename: z.string().min(1), subfolder: z.string(), type: z.literal("output") });

@@ -439,6 +439,19 @@ const server = createServer(async (req, res) => {
       try{const batch=app.batches.get(batchRun[1]!).data;if(batch?.paused)return send(res,409,{error:"Resume the paused batch before starting it."});
         startBatchProduction(batchRun[1]!);return send(res,202,{status:"accepted",data:{batchId:batchRun[1],state:"Running"}});
       }catch(error){return send(res,404,{error:error instanceof Error?error.message:"Batch not found"});}}
+    const repairModel=/^\/api\/batches\/([a-z0-9-]+)\/jobs\/([a-z0-9-]+)\/repair-ollama-model$/u.exec(url.pathname);
+    if(method==="POST"&&repairModel){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});
+      const body=await readBody(req) as {model?:string};if(typeof body.model!=="string"||body.model.length>180)return send(res,400,{error:"An installed model is required"});
+      const result=await app.batches.repairOllamaModel(repairModel[1]!,repairModel[2]!,body.model);return send(res,responseStatus(result.status),result);}
+    const repairScript=/^\/api\/batches\/([a-z0-9-]+)\/jobs\/([a-z0-9-]+)\/repair-script$/u.exec(url.pathname);
+    if(method==="POST"&&repairScript){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});
+      const result=app.batches.repairScript(repairScript[1]!,repairScript[2]!,await readBody(req));return send(res,responseStatus(result.status),result);}
+    const shorterScriptApproval=/^\/api\/batches\/([a-z0-9-]+)\/jobs\/([a-z0-9-]+)\/accept-shorter-script$/u.exec(url.pathname);
+    if(method==="POST"&&shorterScriptApproval){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});
+      const result=app.batches.acceptShorterScript(shorterScriptApproval[1]!,shorterScriptApproval[2]!);return send(res,responseStatus(result.status),result);}
+    const prepareJobRetry=/^\/api\/batches\/([a-z0-9-]+)\/jobs\/([a-z0-9-]+)\/prepare-retry$/u.exec(url.pathname);
+    if(method==="POST"&&prepareJobRetry){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});
+      const result=app.batches.prepareRetry(prepareJobRetry[1]!,prepareJobRetry[2]!);return send(res,responseStatus(result.status),result);}
     const batchRetry=/^\/api\/batches\/([a-z0-9-]+)\/retry-failed$/u.exec(url.pathname);
     if(method==="POST"&&batchRetry){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});const body=await readBody(req) as {jobId?:string};const result=app.batches.retryFailed(batchRetry[1]!,body.jobId);if(result.status==="completed")startBatchProduction(batchRetry[1]!);return send(res,responseStatus(result.status),result);}
     const batchControl=/^\/api\/batches\/([a-z0-9-]+)\/(pause|resume|cancel|approve)$/u.exec(url.pathname);
