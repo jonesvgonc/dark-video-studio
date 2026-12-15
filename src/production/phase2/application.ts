@@ -191,8 +191,12 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
           ...(outputCheck.success ? [] : validationErrors(outputCheck.error.issues))]});
       const checked = inputCheck.data;
       const plan = planProduction(config, outputCheck.data, checked, existing ?? availableArtifactTypes(config.id));
-      return response(plan, {status: plan.missingDependencies.length ? "blocked" : "completed",
-        blockingIssues: plan.missingDependencies, requiredInputs: plan.availableInputs.filter((item) => item.status === "missing").map((item) => item.type),
+      const issues=[...plan.missingDependencies];
+      if(plan.requiredProviders.includes(config.providers.llm)&&["ollama","groq","openrouter","openai"].includes(config.providers.llm)
+        &&!config.providers.model&&!Object.keys(config.providers.llmTaskRouting).length)
+        issues.push(`Selecione um modelo para ${config.providers.llm} na configuração do projeto.`);
+      return response(plan, {status: issues.length ? "blocked" : "completed",
+        blockingIssues: issues, requiredInputs: plan.availableInputs.filter((item) => item.status === "missing").map((item) => item.type),
         estimatedResourceConsumption: plan.estimatedApiUsage});
     },
     async runStage(config: Config, format: "youtube" | "shorts", stage: Stage, options: {signal?: AbortSignal; retry?: boolean; store?: Store; journal?: Journal; resumeRunId?:string} = {}) {
@@ -332,12 +336,54 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
     },
   };
 
+  function resolveProjectProviderDefaults(input:unknown) {
+    const raw=input&&typeof input==="object"&&!Array.isArray(input)?input as Record<string,unknown>:{};
+    const configured=generalSettings.get().data!;
+    const supplied=raw.providers&&typeof raw.providers==="object"&&!Array.isArray(raw.providers)?raw.providers as Record<string,unknown>:{};
+    const providers:Record<string,unknown>={llm:configured.llmProvider,llmRoutingPreset:configured.llmRoutingPreset,tts:configured.ttsProvider,
+      transcription:configured.transcriptionProvider,image:configured.imageProvider,googleTaskModels:configured.googleTaskModels,
+      llmTaskRouting:configured.llmTaskRouting,llmFallbacks:configured.llmFallbacks,...supplied};
+    const language=raw.language??configured.language;
+    const configuredVoiceLanguage=configured.ttsVoice?.startsWith("pt_BR-")?"pt":configured.ttsVoice?.startsWith("en_")?"en":configured.ttsVoice?.startsWith("es_")?"es":undefined;
+    if(!providers.voice&&configured.ttsVoice&&providers.tts===configured.ttsProvider
+      &&(!configuredVoiceLanguage||configuredVoiceLanguage===language))providers.voice=configured.ttsVoice;
+    if(providers.tts==="gemini"){
+      const tts=providers.googleTts&&typeof providers.googleTts==="object"?providers.googleTts as Record<string,unknown>:{};
+      providers.googleTts={...tts,...(configured.ttsModel&&!tts.model?{model:configured.ttsModel}:{}),...(configured.ttsVoice&&!tts.voice?{voice:configured.ttsVoice}:{})};
+    }
+    if(providers.llm==="ollama"){
+      if(!providers.model&&configured.ollamaModel)providers.model=configured.ollamaModel;
+      if(!providers.ollamaEndpoint&&configured.ollamaEndpoint)providers.ollamaEndpoint=configured.ollamaEndpoint;
+    }
+    if(providers.image==="comfyui"){
+      if(!providers.comfyuiEndpoint&&configured.comfyuiEndpoint)providers.comfyuiEndpoint=configured.comfyuiEndpoint;
+      if(!providers.comfyuiCheckpoint&&configured.comfyuiCheckpoint)providers.comfyuiCheckpoint=configured.comfyuiCheckpoint;
+      const selected=providers.comfyui&&typeof providers.comfyui==="object"?providers.comfyui as Record<string,unknown>:{};
+      const checkpoint=String(selected.checkpoint??providers.comfyuiCheckpoint??"");
+      const endpoint=String(selected.endpoint??providers.comfyuiEndpoint??defaultComfyUrl);
+      const workflowId=String(selected.workflowId??(checkpoint===configured.comfyuiCheckpoint?configured.comfyuiWorkflowId:"")??"");
+      const workflowVersion=Number(selected.workflowVersion??configured.comfyuiWorkflowVersion??1);
+      if(checkpoint&&workflowId)providers.comfyui=comfySettings.parse({...selected,endpoint,checkpoint,workflowId,workflowVersion,workflowTemplate:resolveImageWorkflowTemplate(workflowId,workflowVersion)});
+      else if(checkpoint)providers.comfyui=comfySettings.parse({...selected,endpoint,checkpoint});
+    }
+    return {...raw,providers};
+  }
+
   const project = {
     list: () => response(listProjects()),
     catalog: (includeArchived=false) => response(listProjectSummaries(includeArchived)),
     dashboard: () => response(dashboardSummary()),
     get: (id: string) => response(getConfig(id)),
-    create: (input: unknown, directory = process.cwd()) => {try{const raw=input&&typeof input==="object"&&!Array.isArray(input)?input as Record<string,unknown>:{};const configured=generalSettings.get().data!;const supplied=raw.providers&&typeof raw.providers==="object"&&!Array.isArray(raw.providers)?raw.providers as Record<string,unknown>:{};const providers:Record<string,unknown>={llm:configured.llmProvider,llmRoutingPreset:configured.llmRoutingPreset,tts:configured.ttsProvider,transcription:configured.transcriptionProvider,image:configured.imageProvider,googleTaskModels:configured.googleTaskModels,llmTaskRouting:configured.llmTaskRouting,llmFallbacks:configured.llmFallbacks,...supplied};if(!providers.voice&&configured.ttsVoice)providers.voice=configured.ttsVoice;if(providers.tts==="gemini"){const googleTts=providers.googleTts&&typeof providers.googleTts==="object"?providers.googleTts as Record<string,unknown>:{};providers.googleTts={...googleTts,...(configured.ttsModel&&!googleTts.model?{model:configured.ttsModel}:{}),...(configured.ttsVoice&&!googleTts.voice?{voice:configured.ttsVoice}:{})};}if(providers.llm==="ollama"){if(!providers.model&&configured.ollamaModel)providers.model=configured.ollamaModel;if(!providers.ollamaEndpoint&&configured.ollamaEndpoint)providers.ollamaEndpoint=configured.ollamaEndpoint;if(!providers.model)throw new Error("Selecione um modelo Ollama instalado em Configurações antes de criar o projeto.");}if(providers.image==="comfyui"){if(!providers.comfyuiEndpoint&&configured.comfyuiEndpoint)providers.comfyuiEndpoint=configured.comfyuiEndpoint;if(!providers.comfyuiCheckpoint&&configured.comfyuiCheckpoint)providers.comfyuiCheckpoint=configured.comfyuiCheckpoint;const selected=providers.comfyui&&typeof providers.comfyui==="object"?providers.comfyui as Record<string,unknown>:{};const checkpoint=String(selected.checkpoint??providers.comfyuiCheckpoint??"");const endpoint=String(selected.endpoint??providers.comfyuiEndpoint??defaultComfyUrl);const workflowId=String(selected.workflowId??configured.comfyuiWorkflowId??"");const workflowVersion=Number(selected.workflowVersion??configured.comfyuiWorkflowVersion??1);if(checkpoint&&workflowId){const workflowTemplate=resolveImageWorkflowTemplate(workflowId,workflowVersion);providers.comfyui=comfySettings.parse({...selected,endpoint,checkpoint,workflowId,workflowVersion,workflowTemplate});}else if(checkpoint){providers.comfyui=comfySettings.parse({...selected,endpoint,checkpoint});}}return response(createProject({...raw,providers},directory));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+    prepare: (input:unknown) => {
+      try {
+        const parsed=configSchema.safeParse(resolveProjectProviderDefaults(input));
+        return parsed.success?response(parsed.data):response<null>(null,{status:"blocked",validationErrors:validationErrors(parsed.error.issues)});
+      } catch(error) { return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]}); }
+    },
+    create: (input: unknown, directory = process.cwd()) => {
+      try {return response(createProject(resolveProjectProviderDefaults(input),directory));}
+      catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}
+    },
     saveInlineInput:(id:string,kind:"script"|"visualPrompts",text:string)=>{try{safeId.parse(id);if(!text.trim()||text.length>60_000)throw new Error("Text input must contain 1 to 60000 characters");const config=getConfig(id);const directory=join(projectState(id),"inputs");mkdirSync(directory,{recursive:true});const path=join(directory,`${kind}-${fingerprint(text)}.txt`);if(!existsSync(path))writeFileSync(path,text,"utf8");config.inputs[kind]=path;writeJson(configPath(id),config);return response({projectId:id,kind,path,characters:text.length});}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
     rename: (id:string,topic:string) => {try{return response(renameProject(id,topic));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
     duplicate: (id:string,newId:string,topic?:string) => {try{return response(duplicateProject(id,newId,topic));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
@@ -820,10 +866,12 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
     },
     list: () => { const store = new BatchStore(); try { return response(store.list()); } finally { store.close(); } },
     resourceUsage:() => { const store=new BatchStore();try{return response(store.resourceUsage());}finally{store.close();}},
-    create: (defaults: unknown, jobs: Omit<BatchJob, "state" | "createdAt" | "updatedAt" | "attempts" | "completedOutputs" | "processingMs">[], batchId = newBatchId()) => {
+    create: (defaults: unknown, jobs: Omit<BatchJob, "state" | "createdAt" | "updatedAt" | "attempts" | "completedOutputs" | "processingMs">[], batchId = newBatchId(), autoStart=false) => {
       const validated = batchDefaultsSchema.parse(defaults); const store = new BatchStore(); const id = batchId;
-      try { store.create(id, validated, jobs); return response(store.get(id)); } finally { store.close(); }
+      try { store.create(id, validated, jobs,autoStart); return response(store.get(id)); } finally { store.close(); }
     },
+    enableRecovery:(id:string)=>{const store=new BatchStore();try{store.get(id);store.enableRecovery(id);return response(true);}finally{store.close();}},
+    runnerFailure:(id:string,message:string)=>{const store=new BatchStore();try{store.recordRunnerFailure(id,message);return response(true);}finally{store.close();}},
     get: (id: string) => { const store = new BatchStore(); try { return response(store.get(id)); } finally { store.close(); } },
     errorHistory:(limit=50)=>{const store=new BatchStore();try{const items=store.errorHistory(limit).map((row)=>{const message=(row.error??"").toLowerCase();const category=/quota|rate.?limit|429/u.test(message)?"quota":/credential|unauthori[sz]ed|forbidden|\b401\b|\b403\b/u.test(message)?"authorization":/config|invalid|missing|required/u.test(message)?"configuration":/timeout|econn|connection|unavailable/u.test(message)?"provider":"production";const summaries:Record<string,string>={quota:"Etapa pausada por quota ou limite do provedor.",authorization:"Autorização do provedor precisa ser revisada.",configuration:"Configuração ou entrada da etapa precisa ser revisada.",provider:"Provedor local ou remoto indisponível.",production:"A etapa de produção falhou; consulte o projeto para detalhes."};let stage:string|undefined;try{const progress=row.stageProgress?JSON.parse(row.stageProgress) as {stage?:unknown}:undefined;if(typeof progress?.stage==="string"&&/^[a-z0-9-]{1,80}$/iu.test(progress.stage))stage=progress.stage;}catch{/* malformed progress remains omitted */}return{batchId:row.batchId,jobId:row.jobId,projectId:row.projectId,state:row.state,occurredAt:row.occurredAt,category,message:summaries[category],...(stage?{stage}:{})};});return response({limit,items});}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}finally{store.close();}},
     progress: (id: string, jobId: string, event: {stage: string; state: string; progress?: number; message?: string;telemetry?:RenderProgressTelemetry}) => {
@@ -852,7 +900,8 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
         const data=result.data as {state?:string;results?:{result?:{state?:string;message?:string;details?:{provider?:string;model?:string;scope?:string;kind?:string;nextAvailableAt?:string}}}[]}|undefined;const state=data?.state??(result.status==="completed"?"Completed":"Failed");
         const waiting=data?.results?.map(({result:stageResult})=>stageResult).find((stageResult)=>stageResult?.state==="WaitingForQuota");
         const details=waiting?.details;
-        const message=result.blockingIssues.join("; ")||waiting?.message||state;
+        const stageFailure=data?.results?.map(({result:stageResult})=>stageResult).find((stageResult)=>stageResult?.state===state);
+        const message=result.blockingIssues.join("; ")||stageFailure?.message||waiting?.message||state;
         if(state!=="Completed")return {state:(new Set(["WaitingForConfiguration","WaitingForAuthorization","WaitingForQuota","WaitingForProvider","AwaitingApproval","Paused","Cancelled","Failed"]).has(state)?state:"Failed") as import("./batch.ts").BatchState,
           detail:{message,...(state==="WaitingForQuota"&&details?.nextAvailableAt?{nextAvailableAt:details.nextAvailableAt,quotaProvider:details.provider,quotaModel:details.model,quotaScope:details.scope,quotaKind:details.kind}:{})}};
         const store=new BatchStore();try{store.completeOutput(id,job.id,target);}finally{store.close();}

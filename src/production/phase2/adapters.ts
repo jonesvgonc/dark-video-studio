@@ -11,6 +11,7 @@ import { Retryable } from "./runner.ts";
 import { checkGoogleAi, checkGoogleTts } from "../google-ai.ts";
 import { resolveRuntimePaths, runtimeChildEnvironment } from "./runtime-paths.ts";
 import { GeneralSettingsStore } from "./general-settings.ts";
+import { LlmConfigurationError } from "./cloud-llm.ts";
 
 const text = z.string().trim().min(1);
 const https = z.url({ protocol: /^https$/ });
@@ -175,7 +176,7 @@ export async function checkSearxng(baseUrl?: string, fetcher: typeof fetch = fet
 export function createLlm(name: "ollama" | "openai", model?: string, fetcher: typeof fetch = fetch, ollamaEndpoint?:string): Llm {
   const base = name === "ollama" ? ollamaEndpoint?.trim()||ollamaHost() : "https://api.openai.com";
   const selected = model ?? (name === "ollama" ? configuredOllamaModel() : process.env.DVS_OPENAI_MODEL?.trim());
-  if(!selected)throw new Error(name==="ollama"?"Choose an installed Ollama model in Settings → General → Provider defaults, or set DVS_OLLAMA_MODEL.":"Configure DVS_OPENAI_MODEL before selecting its provider");
+  if(!selected)throw new LlmConfigurationError(name==="ollama"?"Choose an installed Ollama model in Settings → General → Provider defaults, or set DVS_OLLAMA_MODEL.":"Configure DVS_OPENAI_MODEL before selecting its provider");
   const token = name === "openai" ? env("OPENAI_API_KEY") : undefined;
   return { provider: name, generate: async (prompt, signal, schema, request = {}) => {
     const endpoint = url(base, name === "ollama" ? "/api/chat" : "/v1/chat/completions");

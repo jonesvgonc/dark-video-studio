@@ -60,16 +60,20 @@ function scheduleQuotaResume(batchId:string){
 }
 function startBatchProduction(batchId:string){
   if(activeBatchRunners.has(batchId))return;
+  app.batches.enableRecovery(batchId);
   activeBatchRunners.add(batchId);
   let quotaWaiting=false;
   void app.batches.runProduction(batchId).then((result)=>{quotaWaiting=(result.data as {state?:string}|undefined)?.state==="WaitingForQuota";})
-    .catch((error)=>console.error("Batch worker failed",error instanceof Error?error.message:"unknown error"))
+    .catch((error)=>{const message=error instanceof Error?error.message:"Batch worker failed";console.error("Batch worker failed",message);app.batches.runnerFailure(batchId,message);})
     .finally(()=>{activeBatchRunners.delete(batchId);if(quotaWaiting)scheduleQuotaResume(batchId);});
 }
 // The persistent wait timestamp survives restarts. Keep the scheduler local and
 // only requeue jobs whose recorded provider/quota deadline has elapsed.
-setTimeout(()=>{const listed=app.batches.list().data as {id:string;state:string}[]|undefined;
-  for(const batch of listed??[])if(batch.state==="WaitingForQuota")scheduleQuotaResume(batch.id);
+setTimeout(()=>{const listed=app.batches.list().data as {id:string;state:string;autoStart:boolean;paused:boolean}[]|undefined;
+  for(const batch of listed??[]){
+    if(batch.state==="WaitingForQuota")scheduleQuotaResume(batch.id);
+    if(batch.autoStart&&!batch.paused&&batch.state==="Ready")startBatchProduction(batch.id);
+  }
   scheduleJournalQuotaResumes();},0).unref();
 let eventSequence = 0;
 const send = (res: ServerResponse, status: number, data: unknown) => {
@@ -374,7 +378,7 @@ const server = createServer(async (req, res) => {
     }
     if(method==="POST"&&url.pathname==="/api/production/preflight"){
       if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required"});const body=await readBody(req) as {config?:unknown;profileId?:string;outputs?:unknown;inputs?:unknown;format?:"youtube"|"shorts"};
-      const pinned=app.productionProfiles.pin(body.config,body.profileId);if(!pinned.data||pinned.status!=="completed")return send(res,422,pinned);const audioResolved=app.audioConfiguration.resolveForProduction(pinned.data);if(!audioResolved.data||audioResolved.status!=="completed")return send(res,422,audioResolved);const checked=app.project.validate(audioResolved.data);if(!checked.data||checked.status!=="completed")return send(res,422,checked);
+      const pinned=app.productionProfiles.pin(body.config,body.profileId);if(!pinned.data||pinned.status!=="completed")return send(res,422,pinned);const audioResolved=app.audioConfiguration.resolveForProduction(pinned.data);if(!audioResolved.data||audioResolved.status!=="completed")return send(res,422,audioResolved);const checked=app.project.prepare(audioResolved.data);if(!checked.data||checked.status!=="completed")return send(res,422,checked);
       if(!Array.isArray(body.outputs)||body.outputs.length===0||body.outputs.some((value)=>!outputTargetSchema.safeParse(value).success))return send(res,400,{error:"Choose at least one supported output target"});
       if(body.format!==undefined&&body.format!=="youtube"&&body.format!=="shorts")return send(res,400,{error:"Unsupported output format"});
       if(checked.data.localProduction){const inspected=app.production.localMedia.inspectConfig(checked.data.localProduction);if(inspected.status!=="completed")return send(res,422,inspected);}
@@ -389,7 +393,7 @@ const server = createServer(async (req, res) => {
     if(method==="POST"&&url.pathname==="/api/production/start"){
       if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});
       const body=await readBody(req) as {config?:unknown;profileId?:string;outputs?:unknown;inputs?:Record<string,unknown>;policy?:"save-draft"|"direct-final"|"preview-approval"|"queue";format?:"youtube"|"shorts"};
-      const pinned=app.productionProfiles.pin(body.config,body.profileId);if(!pinned.data||pinned.status!=="completed")return send(res,422,pinned);const audioResolved=app.audioConfiguration.resolveForProduction(pinned.data);if(!audioResolved.data||audioResolved.status!=="completed")return send(res,422,audioResolved);const checked=app.project.validate(audioResolved.data);if(!checked.data||checked.status!=="completed")return send(res,422,checked);
+      const pinned=app.productionProfiles.pin(body.config,body.profileId);if(!pinned.data||pinned.status!=="completed")return send(res,422,pinned);const audioResolved=app.audioConfiguration.resolveForProduction(pinned.data);if(!audioResolved.data||audioResolved.status!=="completed")return send(res,422,audioResolved);const checked=app.project.prepare(audioResolved.data);if(!checked.data||checked.status!=="completed")return send(res,422,checked);
       if(checked.data.localProduction){const inspected=app.production.localMedia.inspectConfig(checked.data.localProduction);if(inspected.status!=="completed")return send(res,422,inspected);}
       if(!Array.isArray(body.outputs)||body.outputs.length===0||body.outputs.some((value)=>!outputTargetSchema.safeParse(value).success))return send(res,400,{error:"Choose at least one supported output target"});
       if(body.format!==undefined&&body.format!=="youtube"&&body.format!=="shorts")return send(res,400,{error:"Unsupported output format"});
@@ -411,9 +415,9 @@ const server = createServer(async (req, res) => {
       if(policy==="save-draft")return send(res,200,{status:"completed",data:{projectId:config.id,policy,plan:validation.data},warnings:["Projeto salvo sem iniciar etapas de produção."],blockingIssues:[],availableActions:["open-project","edit-project"],generatedOutputs:[],estimatedResourceConsumption:[]});
       const outputList=body.outputs as import("../production/phase2/planning.ts").OutputTarget[];const batchId=newBatchId();const jobId=`${batchId}-job-1`;const format=body.format??(config.videoTemplate.templateId==="shorts"?"shorts" as const:"youtube" as const);
       const job={id:jobId,batchId,projectId:config.id,topic:config.topic,outputs:outputList,format,priority:0,
-        approvalPolicy:"inherited" as const,approvalStages:[] as ("script"|"voice"|"storyboard"|"preview")[],completedOutputs:[] as import("../production/phase2/planning.ts").OutputTarget[],config,input,
-        fingerprint:batchFingerprint({config,outputs:outputList,inputs})};
-      const queued=app.batches.create({outputs:outputList,format:job.format,approvalPolicy:"inherited",policy:"sequential"},[job],batchId);
+        approvalPolicy:"inherited" as const,approvalStages:[] as ("script"|"voice"|"storyboard"|"preview")[],completedOutputs:[] as import("../production/phase2/planning.ts").OutputTarget[],config:created.data.config,input,
+        fingerprint:batchFingerprint({config:created.data.config,outputs:outputList,inputs})};
+      const queued=app.batches.create({outputs:outputList,format:job.format,approvalPolicy:"inherited",policy:"sequential"},[job],batchId,policy!=="queue");
       if(queued.status!=="completed")return send(res,422,queued);
       if(policy!=="queue")startBatchProduction(batchId);
       return send(res,202,{status:"accepted",data:{projectId:config.id,batchId,jobId,policy,plan:validation.data},warnings:validation.warnings,blockingIssues:[],availableActions:["open-project","open-queue"],generatedOutputs:[],estimatedResourceConsumption:validation.estimatedResourceConsumption});
@@ -431,7 +435,10 @@ const server = createServer(async (req, res) => {
     const projectDelete=/^\/api\/projects\/([a-z0-9-]+)$/u.exec(url.pathname);
     if(method==="DELETE"&&projectDelete){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});const body=await readBody(req) as {confirm?:boolean};const result=app.project.deleteMetadata(projectDelete[1]!,body.confirm===true);return send(res,responseStatus(result.status),result);}
     const batchRun=/^\/api\/batches\/([a-z0-9-]+)\/run$/u.exec(url.pathname);
-    if(method==="POST"&&batchRun){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});startBatchProduction(batchRun[1]!);return send(res,202,{status:"accepted",data:{batchId:batchRun[1],state:"Running"}});}
+    if(method==="POST"&&batchRun){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});
+      try{const batch=app.batches.get(batchRun[1]!).data;if(batch?.paused)return send(res,409,{error:"Resume the paused batch before starting it."});
+        startBatchProduction(batchRun[1]!);return send(res,202,{status:"accepted",data:{batchId:batchRun[1],state:"Running"}});
+      }catch(error){return send(res,404,{error:error instanceof Error?error.message:"Batch not found"});}}
     const batchRetry=/^\/api\/batches\/([a-z0-9-]+)\/retry-failed$/u.exec(url.pathname);
     if(method==="POST"&&batchRetry){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});const body=await readBody(req) as {jobId?:string};const result=app.batches.retryFailed(batchRetry[1]!,body.jobId);if(result.status==="completed")startBatchProduction(batchRetry[1]!);return send(res,responseStatus(result.status),result);}
     const batchControl=/^\/api\/batches\/([a-z0-9-]+)\/(pause|resume|cancel|approve)$/u.exec(url.pathname);

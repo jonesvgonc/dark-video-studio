@@ -155,6 +155,21 @@ test("interrupted running jobs recover as Ready after queue restart",()=>{
   const resumed=new BatchStore(file);assert.equal(resumed.jobs("batch-fixture")[0]?.state,"Ready");resumed.close();
 });
 
+test("queue persists auto-start intent and actionable worker failures",()=>{
+  const file=join(home,"batch-auto-start.sqlite");const {store}=makeBatch(file,1);
+  try{
+    assert.equal(store.get("batch-fixture").autoStart,false);
+    store.enableRecovery("batch-fixture");
+    store.recordRunnerFailure("batch-fixture","Provider configuration is missing");
+  }finally{store.close();}
+  const reopened=new BatchStore(file);
+  try{
+    assert.equal(reopened.get("batch-fixture").autoStart,true);
+    assert.equal(reopened.jobs("batch-fixture")[0]?.state,"Failed");
+    assert.equal(reopened.jobs("batch-fixture")[0]?.error,"Provider configuration is missing");
+  }finally{reopened.close();}
+});
+
 test("quota resume deadline survives restart and only readies the job after it expires",()=>{
   const file=join(home,"batch-quota-resume.sqlite");const {store}=makeBatch(file,1);const dueAt=new Date(Date.now()+60_000).toISOString();
   store.setJob("batch-fixture","job-0","WaitingForQuota",{message:`Local rolling quota waiting until ${dueAt}.`,nextAvailableAt:dueAt});

@@ -16,15 +16,20 @@ export type FileListing={roots:{path:string;label:string}[];currentDirectory:str
 export async function apiRaw<T>(path:string, init?:RequestInit):Promise<T>{
   const response=await fetch(`/api/${path.replace(/^\//u,"")}`,{...init,headers:{...(init?.body?{"Content-Type":"application/json"}:{}),...init?.headers}});
   const body=await response.json() as ServiceResponse<T>&{error?:string};
-  if(!response.ok){const validation=body.validationErrors?.map(issue=>`${issue.path||"record"}: ${body.userMessage?localizeValidation(issue.code):issue.message}`).join("; ");throw new Error(validation??localizeUserMessage(body.userMessage)??body.blockingIssues?.join("; ")??body.error??`Local API request failed (${response.status})`);}
+  if(!response.ok){throw new Error(serviceError(body)??`Local API request failed (${response.status})`);}
   return body as T;
+}
+
+function serviceError(body:ServiceResponse<unknown>&{error?:string}){
+  const validation=body.validationErrors?.map(issue=>`${issue.path||"record"}: ${body.userMessage?localizeValidation(issue.code):issue.message}`).filter(Boolean).join("; ");
+  return validation||localizeUserMessage(body.userMessage)||body.blockingIssues?.filter(Boolean).join("; ")||body.error||undefined;
 }
 
 export function getLocalApiHealth(){return apiRaw<{status:string;mode:string}>("health");}
 
 export async function api<T>(path:string, init?:RequestInit):Promise<T>{
   const body=await apiRaw<ServiceResponse<T>&{error?:string}>(path,init);
-  if(body.status&&body.status!=="completed"&&body.status!=="accepted")throw new Error(body.blockingIssues?.join("; ")??`Request status: ${body.status}`);
+  if(body.status&&body.status!=="completed"&&body.status!=="accepted")throw new Error(serviceError(body)??`Request status: ${body.status}`);
   return (body.data??body) as T;
 }
 

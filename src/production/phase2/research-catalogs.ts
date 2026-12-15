@@ -2,8 +2,8 @@ import {existsSync, readFileSync} from "node:fs";
 import {basename, isAbsolute, join, relative, resolve, sep} from "node:path";
 import {z} from "zod";
 import {motifs} from "../../model.ts";
-import {fingerprint, hashFile, readJson, root, workspace} from "../io.ts";
-import {safeId, type Config} from "./config.ts";
+import {fingerprint, hashFile, readJson, root, workspace, writeJson} from "../io.ts";
+import {safeId} from "./config.ts";
 
 const localized=z.strictObject({pt:z.string().trim().min(1),en:z.string().trim().min(1),es:z.string().trim().min(1)});
 const source=z.strictObject({id:safeId,title:z.string().trim().min(1),publisher:z.string().trim().min(1),
@@ -107,7 +107,10 @@ export function discoverResearchCatalogTopics(topic:string,selectedCatalog:strin
       if(score>=.8)matches.push({catalogId:entry.id,topic:item,score,path:entry.file+"#"+index});
     });
   }
-  return matches.sort((a,b)=>b.score-a.score||a.catalogId.localeCompare(b.catalogId));
+  const selected=resolve(selectedCatalog);
+  const defaultCatalog=join(root,"projects","research-catalog.json");
+  const scoped=selected!==defaultCatalog?matches.filter(match=>match.path.startsWith(selected+"#")):[];
+  return (scoped.length?scoped:matches).sort((a,b)=>b.score-a.score||a.catalogId.localeCompare(b.catalogId));
 }
 
 export function namespaceCatalogTopic(entry:{catalogId:string;topic:ResearchCatalog["topics"][number]}){
@@ -164,7 +167,7 @@ export function approveResearchCatalogDraft(input:{projectId:string;catalogId:st
   }));
   const selectedSources=draft.sources.filter(item=>selectedSourceIds.has(item.id)&&
     !topic.sources.some(prior=>prior.url===item.url))
-    .map(({excerpt,...item})=>({...item,id:sourceIdMap.get(item.id)!}));
+    .map(({id,title,publisher,url,accessedOn,reliability})=>({id:sourceIdMap.get(id)!,title,publisher,url,accessedOn,...(reliability?{reliability}:{})}));
   const normalizedFacts=appended.map(item=>({...item,sourceIds:item.sourceIds.map(id=>sourceIdMap.get(id)??id)}));
   const nextTopic={...topic,sources:[...topic.sources,...selectedSources],facts:[...topic.facts,...normalizedFacts]};
   const topics=existingTopic?existing.topics.map(item=>item===existingTopic?nextTopic:item):[...existing.topics,nextTopic];

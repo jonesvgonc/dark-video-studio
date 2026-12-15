@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { motifs, type Motif } from "../../model.ts";
 import { generateArtDirectedConcept } from "./visual-intelligence.ts";
-import { fingerprint, readJson, writeJson, workspace } from "../io.ts";
+import { fingerprint, writeJson, workspace } from "../io.ts";
 import { candidateSchema, createSearch, type Candidate, type Llm, type WebSearch } from "./adapters.ts";
 import { createConfiguredLlm } from "./gemini-llm.ts";
 import { defaultGeminiRoutes } from "./llm-routing.ts";
@@ -77,7 +77,7 @@ const tokens = (value: string) => " " + value.toLocaleLowerCase().normalize("NFD
 
 export async function investigate(config: Config, signal: AbortSignal, searchOverride?: WebSearch): Promise<Research> {
   const catalogMatches = discoverResearchCatalogTopics(config.topic, config.catalog);
-  const localMatching = catalogMatches.map((entry) => catalogSchema.shape.topics.element.parse(namespaceCatalogTopic(entry)));
+  const localMatching = catalogMatches.map((entry) => catalogSchema.shape.topics.element.parse(catalogMatches.length===1?entry.topic:namespaceCatalogTopic(entry)));
   const sources = localMatching.flatMap((entry) => entry.sources);
   const sourceIds = new Set(sources.map(({ id }) => id));
   if (sourceIds.size !== sources.length || new Set(sources.map(({ url }) => url)).size !== sources.length) {

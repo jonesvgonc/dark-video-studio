@@ -230,6 +230,11 @@ export class BatchStore {
       CREATE TABLE IF NOT EXISTS batch_events (id INTEGER PRIMARY KEY, batch_id TEXT NOT NULL, job_id TEXT, time TEXT NOT NULL,
       event TEXT NOT NULL, details TEXT);`);
     const columns=this.db.prepare("PRAGMA table_info(batch_jobs)").all().map((row)=>String((row as {name:string}).name));
+    const batchColumns=this.db.prepare("PRAGMA table_info(batches)").all().map(row=>String((row as {name:string}).name));
+    if(!batchColumns.includes("auto_start")){
+      this.db.exec("ALTER TABLE batches ADD COLUMN auto_start INTEGER NOT NULL DEFAULT 0");
+      this.db.exec("UPDATE batches SET auto_start=1 WHERE paused=0 AND id IN (SELECT batch_id FROM batch_jobs WHERE state='Running' OR (state='Ready' AND attempts>0))");
+    }
     if(!columns.includes("stage_progress"))this.db.exec("ALTER TABLE batch_jobs ADD COLUMN stage_progress TEXT");
     if(!columns.includes("approval_policy"))this.db.exec("ALTER TABLE batch_jobs ADD COLUMN approval_policy TEXT NOT NULL DEFAULT 'inherited'");
     if(!columns.includes("approval_stages"))this.db.exec("ALTER TABLE batch_jobs ADD COLUMN approval_stages TEXT NOT NULL DEFAULT '[]'");
@@ -256,17 +261,23 @@ export class BatchStore {
     this.db.exec("UPDATE batches SET state='Ready',updated_at=datetime('now') WHERE state='Running' AND NOT EXISTS (SELECT 1 FROM batch_jobs WHERE batch_id=batches.id AND state='Running')");
   }
   close() { this.db.close(); }
-  create(id: string, defaults: BatchDefaults, jobs: Omit<BatchJob,"state"|"createdAt"|"updatedAt"|"attempts"|"completedOutputs"|"processingMs">[]) {
+  create(id: string, defaults: BatchDefaults, jobs: Omit<BatchJob,"state"|"createdAt"|"updatedAt"|"attempts"|"completedOutputs"|"processingMs">[], autoStart=false) {
     const now = new Date().toISOString(); this.db.exec("BEGIN IMMEDIATE");
     try {
-      this.db.prepare("INSERT INTO batches(id,state,defaults,policy,created_at,updated_at) VALUES(?,?,?,?,?,?)")
-        .run(id,"Ready",JSON.stringify(defaults),defaults.policy,now,now);
+      this.db.prepare("INSERT INTO batches(id,state,defaults,policy,created_at,updated_at,auto_start) VALUES(?,?,?,?,?,?,?)")
+        .run(id,"Ready",JSON.stringify(defaults),defaults.policy,now,now,Number(autoStart));
       const insert = this.db.prepare(`INSERT INTO batch_jobs(id,batch_id,project_id,topic,outputs,format,priority,state,config,input,approval_policy,approval_stages,completed_outputs,fingerprint,created_at,updated_at)
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
       for (const job of jobs) insert.run(job.id,id,job.projectId,job.topic,JSON.stringify(job.outputs),job.format,job.priority,"Ready",
         JSON.stringify(job.config),JSON.stringify(job.input),job.approvalPolicy,JSON.stringify(job.approvalStages),"[]",job.fingerprint,now,now);
       this.event(id,null,"Created",{jobs:jobs.length}); this.db.exec("COMMIT");
     } catch (error) { this.db.exec("ROLLBACK"); throw error; }
+  }
+  enableRecovery(id:string){this.db.prepare("UPDATE batches SET auto_start=1 WHERE id=?").run(id);}
+  recordRunnerFailure(id:string,message:string){
+    const rows=this.db.prepare("SELECT id FROM batch_jobs WHERE batch_id=? AND (state IN ('Ready','Pending') OR (state='Running' AND manager_pid=?))").all(id,process.pid) as {id:string}[];
+    for(const row of rows)this.setJob(id,row.id,"Failed",{message});
+    this.updateBatch(id);
   }
   private event(batch: string, job: string|null, event: string, detail?: unknown) {
     this.db.prepare("INSERT INTO batch_events(batch_id,job_id,time,event,details) VALUES(?,?,?,?,?)")
@@ -283,10 +294,10 @@ export class BatchStore {
   private release(batch:string,job:string){this.db.prepare("DELETE FROM batch_resource_leases WHERE batch_id=? AND job_id=?").run(batch,job);}
   get(id: string) { const batch = this.db.prepare("SELECT * FROM batches WHERE id=?").get(id) as Record<string,unknown>|undefined;
     if (!batch) throw new Error("Batch not found: "+id);
-    return {id, state: batch.state as string, defaults: JSON.parse(String(batch.defaults)) as BatchDefaults,
+    return {id, state: batch.state as string, autoStart:Boolean(batch.auto_start),paused:Boolean(batch.paused),defaults: JSON.parse(String(batch.defaults)) as BatchDefaults,
       jobs: this.jobs(id), createdAt: batch.created_at, updatedAt: batch.updated_at}; }
-  list() { return (this.db.prepare("SELECT id,state,created_at,updated_at FROM batches ORDER BY created_at DESC").all() as Record<string,unknown>[])
-    .map((row) => ({id:row.id,state:row.state,createdAt:row.created_at,updatedAt:row.updated_at,...this.counts(String(row.id))})); }
+  list() { return (this.db.prepare("SELECT id,state,created_at,updated_at,auto_start,paused FROM batches ORDER BY created_at DESC").all() as Record<string,unknown>[])
+    .map((row) => ({id:row.id,state:row.state,autoStart:Boolean(row.auto_start),paused:Boolean(row.paused),createdAt:row.created_at,updatedAt:row.updated_at,...this.counts(String(row.id))})); }
   resourceUsage(){const rows=this.db.prepare(`SELECT CASE WHEN resource LIKE 'tts-generation:%' THEN 'tts' WHEN resource LIKE 'ffmpeg-processing:%' THEN 'ffmpeg'
     WHEN resource LIKE 'remotion-render:%' THEN 'remotion' WHEN resource LIKE 'comfyui:%' THEN 'comfyui' ELSE 'other' END AS provider,
     COUNT(DISTINCT resource) AS activeSlots,COUNT(DISTINCT job_id) AS activeJobs FROM batch_resource_leases GROUP BY provider`).all() as {provider:string;activeSlots:number;activeJobs:number}[];

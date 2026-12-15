@@ -18,7 +18,7 @@ export const generalSettingsSchema=z.strictObject({
   outputs:z.array(z.enum(["research","script","narration-audio","transcription","storyboard","visual-prompts","visual-assets","subtitles","thumbnail","youtube-titles","youtube-metadata","preview-video","final-video","production-package"])).min(1).default(["preview-video"]),
   videoTemplateId:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u).max(64).default("documentary"),
   scriptTemplateId:z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u).max(64).nullable().optional(),
-  llmProvider:z.enum(["editorial","ollama","openai","gemini","groq","openrouter"]).default("editorial"),
+  llmProvider:z.enum(["editorial","ollama","openai","gemini","groq","openrouter"]).default("ollama"),
   llmTaskRouting:z.partialRecord(z.enum(llmTasks),z.strictObject({provider:z.enum(["gemini","ollama","groq","openrouter"]),model:z.string().trim().min(1).max(180)})).default({}),
   llmFallbacks:z.array(z.strictObject({provider:z.enum(["gemini","ollama","groq","openrouter"]),model:z.string().trim().min(1).max(180)})).max(3).default([]),
   llmRoutingPreset:z.enum(["free-cloud-quality","free-cloud-balanced","free-cloud-high-volume","groq-only","google-free-only","openrouter-free-only","local-only","custom"]).default("custom"),
@@ -27,7 +27,7 @@ export const generalSettingsSchema=z.strictObject({
   ttsProvider:z.enum(["espeak","windows-sapi","piper","kokoro","elevenlabs","gemini"]).default("piper"),
   ttsVoice:z.string().trim().min(1).max(120).optional(),
   ttsModel:z.string().trim().min(1).max(180).optional(),
-  imageProvider:z.enum(["illustration","comfyui"]).default("illustration"),
+  imageProvider:z.enum(["illustration","comfyui"]).default("comfyui"),
   ollamaEndpoint:httpOrigin.optional(),
   ollamaModel:z.string().trim().min(1).max(120).optional(),
   comfyuiEndpoint:comfyUrl.optional(),
@@ -60,7 +60,11 @@ export class GeneralSettingsStore{
   private readonly file:string;
   constructor(file=settingsPath){this.file=file;}
   get():GeneralSettings{
-    if(!existsSync(this.file))return generalSettingsSchema.parse({});
+    if(!existsSync(this.file))return generalSettingsSchema.parse({
+      ollamaModel:"gemma4:e4b",ollamaEndpoint:"http://127.0.0.1:11434",ttsVoice:"pt_BR-cadu-medium",
+      comfyuiEndpoint:"http://127.0.0.1:8188",comfyuiCheckpoint:"flux-2-klein-4b.safetensors",
+      comfyuiWorkflowId:"flux2-klein-4b",comfyuiWorkflowVersion:2,
+    });
     return generalSettingsSchema.parse(readJson(this.file));
   }
   update(raw:unknown):GeneralSettings{
@@ -68,5 +72,5 @@ export class GeneralSettingsStore{
     const settings=generalSettingsSchema.parse({...current,...raw as object});
     mkdirSync(dirname(this.file),{recursive:true});writeJson(this.file,settings);return settings;
   }
-  reset():GeneralSettings{const settings=generalSettingsSchema.parse({});mkdirSync(dirname(this.file),{recursive:true});writeJson(this.file,settings);return settings;}
+  reset():GeneralSettings{const settings=generalSettingsSchema.parse({llmProvider:"ollama",imageProvider:"comfyui",ollamaModel:"gemma4:e4b",ollamaEndpoint:"http://127.0.0.1:11434",ttsVoice:"pt_BR-cadu-medium",comfyuiEndpoint:"http://127.0.0.1:8188",comfyuiCheckpoint:"flux-2-klein-4b.safetensors",comfyuiWorkflowId:"flux2-klein-4b",comfyuiWorkflowVersion:2});mkdirSync(dirname(this.file),{recursive:true});writeJson(this.file,settings);return settings;}
 }

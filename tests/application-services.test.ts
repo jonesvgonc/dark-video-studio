@@ -70,6 +70,22 @@ test("new projects inherit configured local Ollama and ComfyUI defaults without 
   finally{app.generalSettings.reset();}
 });
 
+test("preflight and persisted jobs share resolved provider defaults and project overrides",()=>{
+  const previous=app.generalSettings.get().data!;
+  try{
+    app.generalSettings.update({llmProvider:"ollama",ollamaModel:"gemma4:e4b",imageProvider:"illustration",ttsProvider:"piper",ttsVoice:"pt_BR-cadu-medium"});
+    const prepared=app.project.prepare({id:"prepared-defaults",topic:"Prepared provider defaults"});
+    assert.equal(prepared.status,"completed");
+    assert.equal(prepared.data?.providers.model,"gemma4:e4b");
+    assert.equal(prepared.data?.providers.voice,"pt_BR-cadu-medium");
+    const created=app.project.create(prepared.data,home);
+    assert.equal(created.data?.config.providers.model,prepared.data?.providers.model);
+    const override=app.project.prepare({id:"override-defaults",topic:"Explicit provider selection",providers:{llm:"ollama",model:"qwen3.5:4b",tts:"kokoro"}});
+    assert.equal(override.data?.providers.model,"qwen3.5:4b");
+    assert.equal(override.data?.providers.voice,undefined);
+  }finally{app.generalSettings.update(previous);}
+});
+
 test("application planning covers input modes and composes independent outputs without provider calls", () => {
   const config = configSchema.parse({id: "service-plan", topic: "A production plan"});
   const script = join(home, "script.txt");

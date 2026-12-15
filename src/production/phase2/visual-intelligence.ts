@@ -7,6 +7,7 @@ import { z } from "zod";
 import { comfyUrl, defaultComfyWorkflow } from "./comfyui.ts";
 import { hashFile, root, workspace, writeJson } from "../io.ts";
 import { resolveRuntimePaths } from "./runtime-paths.ts";
+import fluxKleinWorkflow from "./flux2-klein-4b-workflow-v2.json" with {type:"json"};
 
 const timestamp = () => new Date().toISOString();
 const modelFileHashCache=new Map<string,{size:number;mtimeMs:number;hash:string}>();
@@ -217,8 +218,8 @@ export function listImageWorkflows(directory=join(registryDirectory(),"workflows
   const now=timestamp();const built=workflowSchema.parse({id:"built-in-sd15-basic",name:"Built-in Stable Diffusion 1.5 Basic",description:"The existing application API graph: checkpoint, positive/negative CLIP conditioning, latent canvas, KSampler, VAE decode and PNG save.",version:1,
     graph:defaultComfyWorkflow(),modelArchitectures:["sd1.5"],requiredModels:["CheckpointLoaderSimple"],requiredCustomNodes:[],bindings:discoverBindings(defaultComfyWorkflow()),
     supportedResolutions:[[512,512],[768,432],[1024,576]],supportedAspectRatios:["1:1","16:9"],sampling:{steps:24,cfg:6.5,sampler:"euler",scheduler:"normal"},
-    validationStatus:"unvalidated",createdAt:now,updatedAt:now});return[built,...imported];}
-export function listImageWorkflowVersions(id:string,directory=join(registryDirectory(),"workflows")){if(!existsSync(directory))return[];const versions=new Map<number,ImageWorkflow>();for(const name of readdirSync(directory).filter((name)=>name===`${id}.json`||new RegExp(`^${id}\\.v\\d+\\.json$`,"u").test(name))){const row=workflowSchema.parse(JSON.parse(readFileSync(join(directory,name),"utf8")));versions.set(row.version,row);}return[...versions.values()].sort((a,b)=>a.version-b.version);}
+    validationStatus:"unvalidated",createdAt:now,updatedAt:now});const flux=workflowSchema.parse(fluxKleinWorkflow);return[built,...(imported.some(item=>item.id===flux.id)?[]:[flux]),...imported];}
+export function listImageWorkflowVersions(id:string,directory=join(registryDirectory(),"workflows")){const versions=new Map<number,ImageWorkflow>();if(id==="flux2-klein-4b")versions.set(2,workflowSchema.parse(fluxKleinWorkflow));if(!existsSync(directory))return [...versions.values()];for(const name of readdirSync(directory).filter((name)=>name===`${id}.json`||new RegExp(`^${id}\\.v\\d+\\.json$`,"u").test(name))){const row=workflowSchema.parse(JSON.parse(readFileSync(join(directory,name),"utf8")));versions.set(row.version,row);}return[...versions.values()].sort((a,b)=>a.version-b.version);}
 export function workflowPresets(models:ImageModel[],workflows:ImageWorkflow[]){const categories=["Cinematic Realism","Historical Documentary","Technology & Game Development","Fantasy Illustration","Comic Book","Anime","Educational Illustration","Horror & Mystery","Thumbnail","Fast Production","High Quality"];
   return categories.map((name)=>{const compatible=workflows.filter((workflow)=>workflow.validationStatus==="validated"&&workflow.modelArchitectures.some((arch)=>models.some((model)=>model.architecture===arch&&model.validationStatus==="validated")));
     const sd15Available=models.some((model)=>model.architecture==="sd1.5"&&model.validationStatus==="validated");return{id:name.toLowerCase().replace(/[^a-z0-9]+/gu,"-"),name,available:compatible.length>0||sd15Available,

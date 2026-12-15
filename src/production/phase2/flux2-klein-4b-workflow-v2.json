@@ -1,0 +1,207 @@
+{
+  "id": "flux2-klein-4b",
+  "name": "FLUX.2 Klein 4B Comfy Org API",
+  "description": "Imported ComfyUI API workflow; runtime nodes checked against the active local ComfyUI service",
+  "version": 2,
+  "graph": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "__DVS_CHECKPOINT__",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_4b_fp4_flux2.safetensors",
+        "type": "flux2"
+      }
+    },
+    "3": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      }
+    },
+    "4": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "2",
+          0
+        ],
+        "text": "__DVS_POSITIVE_PROMPT__"
+      }
+    },
+    "5": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "4",
+          0
+        ]
+      }
+    },
+    "6": {
+      "class_type": "EmptyFlux2LatentImage",
+      "inputs": {
+        "width": "__DVS_WIDTH__",
+        "height": "__DVS_HEIGHT__",
+        "batch_size": 1
+      }
+    },
+    "7": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "4",
+          0
+        ],
+        "negative": [
+          "5",
+          0
+        ],
+        "latent_image": [
+          "6",
+          0
+        ],
+        "seed": "__DVS_SEED__",
+        "steps": "__DVS_STEPS__",
+        "cfg": "__DVS_CFG__",
+        "sampler_name": "__DVS_SAMPLER__",
+        "scheduler": "__DVS_SCHEDULER__",
+        "denoise": "__DVS_DENOISE__"
+      }
+    },
+    "8": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "7",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ]
+      }
+    },
+    "9": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "8",
+          0
+        ],
+        "filename_prefix": "dvs/flux2-klein"
+      }
+    }
+  },
+  "modelArchitectures": [
+    "flux2"
+  ],
+  "requiredModels": [
+    "flux-2-klein-4b.safetensors"
+  ],
+  "requiredCustomNodes": [],
+  "requiredTextEncoders": [
+    "qwen_3_4b_fp4_flux2.safetensors"
+  ],
+  "requiredVae": "flux2-vae.safetensors",
+  "bindings": {
+    "checkpoint": {
+      "nodeId": "1",
+      "inputName": "unet_name"
+    },
+    "width": {
+      "nodeId": "6",
+      "inputName": "width"
+    },
+    "height": {
+      "nodeId": "6",
+      "inputName": "height"
+    },
+    "seed": {
+      "nodeId": "7",
+      "inputName": "seed"
+    },
+    "steps": {
+      "nodeId": "7",
+      "inputName": "steps"
+    },
+    "cfg": {
+      "nodeId": "7",
+      "inputName": "cfg"
+    },
+    "sampler": {
+      "nodeId": "7",
+      "inputName": "sampler_name"
+    },
+    "scheduler": {
+      "nodeId": "7",
+      "inputName": "scheduler"
+    },
+    "denoise": {
+      "nodeId": "7",
+      "inputName": "denoise"
+    },
+    "positivePrompt": {
+      "nodeId": "4",
+      "inputName": "text"
+    }
+  },
+  "bindingDefaults": {
+    "checkpoint": "flux-2-klein-4b.safetensors",
+    "width": 768,
+    "height": 432,
+    "seed": 3101002,
+    "steps": 4,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "denoise": 1,
+    "positivePrompt": "Cinematic editorial photograph of a game developer testing a graybox prototype in a practical studio, one coherent frame, natural lighting."
+  },
+  "supportedResolutions": [
+    [
+      512,
+      512
+    ],
+    [
+      768,
+      432
+    ],
+    [
+      1024,
+      576
+    ]
+  ],
+  "supportedAspectRatios": [
+    "1:1",
+    "16:9"
+  ],
+  "sampling": {
+    "steps": 4,
+    "cfg": 1,
+    "sampler": "euler",
+    "scheduler": "simple",
+    "denoise": 1
+  },
+  "referenceImages": false,
+  "loras": false,
+  "controlNet": false,
+  "hardwareRequirements": {
+    "recommendedVramGb": 13,
+    "minimumSystemRamGb": 16,
+    "notes": "Measured execution required; use CPU offload on 8 GB GPUs."
+  },
+  "validationStatus": "validated",
+  "benchmarkResults": [],
+  "createdAt": "2026-12-14T00:57:25.330Z",
+  "updatedAt": "2026-12-14T01:10:20.893Z"
+}

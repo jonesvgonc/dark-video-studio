@@ -69,3 +69,10 @@ Use Configuration Center → Storage for local backup and isolated restore opera
 ## Current limitations
 
 The Phase 3.9 matrix lists workflows that remain under validation, including several cross-studio handoffs, batch UI scenarios, accessibility/localization, restore/recovery, and production modes A–H. Do not infer completion from a visible route or from unit tests alone. Keep FREE_ONLY enabled, require human approval for final render, and upload/publish manually.
+# Local provider defaults and project creation
+
+New projects use the defaults in Settings → General unless a production profile or project selection overrides them. The local defaults configured for this workspace are Ollama `gemma4:e4b`, ComfyUI FLUX.2 Klein 4B with `flux2-klein-4b@2`, and Piper `pt_BR-cadu-medium`.
+
+In the project wizard, open the Presentation step to select the LLM and its model, the TTS provider and voice, or the ComfyUI model and workflow. Ollama models are discovered from the configured local endpoint. Groq and OpenRouter discovery requires an explicit click and configured credentials. Existing projects retain their saved settings.
+
+Preflight and queued jobs use the same resolved provider configuration. The queue displays the stage error when a job fails. Jobs explicitly added without starting remain queued until started manually. After restarting the API, interrupted auto-start jobs can resume while paused jobs remain paused.

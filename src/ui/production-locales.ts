@@ -1,4 +1,6 @@
 export const productionStrings:Record<string,Record<string,string>>={
+  "settings.llmModel":{"en-US":"LLM model","pt-BR":"Modelo do LLM","es-ES":"Modelo del LLM","fr-FR":"Modèle LLM"},
+  "settings.discoverLlmModels":{"en-US":"Discover provider models","pt-BR":"Buscar modelos do provedor","es-ES":"Buscar modelos del proveedor","fr-FR":"Rechercher les modèles du fournisseur"},
   "direction.title":{"en-US":"Presenter layout","pt-BR":"Layout do apresentador","es-ES":"Diseño del presentador","fr-FR":"Disposition du présentateur"},
   "direction.help":{"en-US":"Change layouts for the supplied direction segments. Edit timing and media in the manifest.","pt-BR":"Altere os layouts dos segmentos fornecidos. Edite tempos e mídias no manifesto.","es-ES":"Cambia los diseños de los segmentos. Edita tiempos y medios en el manifiesto.","fr-FR":"Modifiez les dispositions des segments. Modifiez les temps et médias dans le manifeste."},
   "direction.invalid":{"en-US":"Invalid direction JSON","pt-BR":"JSON de direção inválido","es-ES":"JSON de dirección inválido","fr-FR":"JSON de direction invalide"},
