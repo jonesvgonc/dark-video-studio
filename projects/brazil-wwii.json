@@ -1,0 +1,11 @@
+{
+  "id": "brasil-segunda-guerra-exemplo",
+  "topic": "A participação do Brasil na Segunda Guerra Mundial",
+  "language": "pt",
+  "duration": 600,
+  "catalog": "brazil-wwii-catalog.json",
+  "providers": {
+    "llm": "editorial",
+    "search": "catalog"
+  }
+}

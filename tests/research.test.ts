@@ -9,6 +9,23 @@ import { AwaitingApproval } from "../src/production/phase2/runner.ts";
 
 const signal = new AbortController().signal;
 
+test("curated thematic catalogs resolve the requested subject without mixing unrelated claims", async () => {
+  for (const [catalog, topic, expected] of [
+    ["heroes-comics", "Batman", "batman-debut"],
+    ["heroes-comics", "Homem-Aranha", "spider-debut"],
+    ["football-clubs", "Palmeiras", "palmeiras-founded"],
+    ["football-clubs", "Corinthians", "corinthians-final"],
+    ["modern-wars", "Guerra da Coreia", "korea-armistice"],
+    ["modern-wars", "Primeira Guerra Mundial", "wwi-period"],
+    ["space-science", "Marte", "mars-year"],
+  ]) {
+    const config = configSchema.parse({id: "catalog-test", topic, catalog: fileURLToPath(new URL("../projects/" + catalog + ".json", import.meta.url))});
+    const result = await investigate(config, signal);
+    assert(result.verified.some(({id}) => id === expected), topic);
+    assert(result.verified.every(({sourceIds}) => sourceIds.every(id => result.sources.some(source => source.id === id))));
+  }
+});
+
 test("catalog builds sourced, distinct scripts and storyboards in three languages", async () => {
   for (const language of ["es", "en", "pt"]) {
     const config = configSchema.parse({ id: "test", topic: "Voyager", language, duration: 180 });

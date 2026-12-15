@@ -1,0 +1,91 @@
+{
+  "topics": [
+    {
+      "aliases": [
+        "Marte",
+        "Mars",
+        "planeta Marte"
+      ],
+      "sources": [
+        {
+          "id": "nasa-mars",
+          "title": "Mars Facts",
+          "publisher": "NASA",
+          "url": "https://science.nasa.gov/mars/facts/",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        },
+        {
+          "id": "nasa-solar",
+          "title": "Solar System Facts",
+          "publisher": "NASA",
+          "url": "https://science.nasa.gov/solar-system/solar-system-facts/",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "mars-year",
+          "key": "mars-year",
+          "motif": "earth",
+          "value": "A Mars year lasts about 687 Earth days.",
+          "sourceIds": [
+            "nasa-mars"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Um ano em Marte",
+            "en": "A Mars year lasts",
+            "es": "Un año en Marte"
+          },
+          "copy": {
+            "pt": "Um ano em Marte dura cerca de 687 dias terrestres.",
+            "en": "A Mars year lasts about 687 Earth days.",
+            "es": "Un año en Marte dura unos 687 días terrestres."
+          }
+        },
+        {
+          "id": "mars-sol",
+          "key": "mars-sol",
+          "motif": "signal",
+          "value": "A Martian solar day is called a sol.",
+          "sourceIds": [
+            "nasa-mars"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O dia solar em",
+            "en": "A Martian solar day",
+            "es": "El día solar en"
+          },
+          "copy": {
+            "pt": "O dia solar em Marte é chamado de sol.",
+            "en": "A Martian solar day is called a sol.",
+            "es": "El día solar en Marte se llama sol."
+          }
+        },
+        {
+          "id": "rocky-planets",
+          "key": "rocky-planets",
+          "motif": "earth",
+          "value": "Mercury, Venus, Earth and Mars are terrestrial planets.",
+          "sourceIds": [
+            "nasa-solar"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Mercúrio, Vênus, Terra e",
+            "en": "Mercury, Venus, Earth and",
+            "es": "Mercurio, Venus, Tierra y"
+          },
+          "copy": {
+            "pt": "Mercúrio, Vênus, Terra e Marte são planetas terrestres.",
+            "en": "Mercury, Venus, Earth and Mars are terrestrial planets.",
+            "es": "Mercurio, Venus, Tierra y Marte son planetas terrestres."
+          }
+        }
+      ]
+    }
+  ]
+}

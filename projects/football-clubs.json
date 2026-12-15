@@ -1,0 +1,308 @@
+{
+  "topics": [
+    {
+      "aliases": [
+        "Palmeiras"
+      ],
+      "sources": [
+        {
+          "id": "palmeiras-guide",
+          "title": "Guia de identidade visual",
+          "publisher": "Palmeiras",
+          "url": "https://www.palmeiras.com.br/upload/guiaidentidadevisualsep.pdf",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        },
+        {
+          "id": "palmeiras-report",
+          "title": "Relatório 2021",
+          "publisher": "Palmeiras",
+          "url": "https://www.palmeiras.com.br/wp-content/uploads/2023/01/Relatorio-2021.pdf",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "palmeiras-founded",
+          "key": "palmeiras-founded",
+          "motif": "departure",
+          "value": "Palmeiras was founded on 26 August 1914 as Palestra Italia.",
+          "sourceIds": [
+            "palmeiras-guide"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O Palmeiras foi fundado",
+            "en": "Palmeiras was founded on",
+            "es": "Palmeiras se fundó el"
+          },
+          "copy": {
+            "pt": "O Palmeiras foi fundado em 26 de agosto de 1914 como Palestra Italia.",
+            "en": "Palmeiras was founded on 26 August 1914 as Palestra Italia.",
+            "es": "Palmeiras se fundó el 26 de agosto de 1914 como Palestra Italia."
+          }
+        },
+        {
+          "id": "palmeiras-crest",
+          "key": "palmeiras-crest",
+          "motif": "record",
+          "value": "In 1942 the crest adopted a P on a green background.",
+          "sourceIds": [
+            "palmeiras-guide"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Em 1942, o escudo",
+            "en": "In 1942 the crest",
+            "es": "En 1942 el escudo"
+          },
+          "copy": {
+            "pt": "Em 1942, o escudo passou a usar a letra P sobre fundo verde.",
+            "en": "In 1942 the crest adopted a P on a green background.",
+            "es": "En 1942 el escudo adoptó una P sobre fondo verde."
+          }
+        },
+        {
+          "id": "palmeiras-state",
+          "key": "palmeiras-state",
+          "motif": "signal",
+          "value": "The club won its first São Paulo state title in 1920.",
+          "sourceIds": [
+            "palmeiras-report"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O primeiro título paulista",
+            "en": "The club won its",
+            "es": "El club ganó su"
+          },
+          "copy": {
+            "pt": "O primeiro título paulista do clube veio em 1920.",
+            "en": "The club won its first São Paulo state title in 1920.",
+            "es": "El club ganó su primer título estadual en 1920."
+          }
+        },
+        {
+          "id": "palmeiras-2020",
+          "key": "palmeiras-2020",
+          "motif": "record",
+          "value": "In the 2020 season Palmeiras won the state league, Brazilian Cup and Libertadores.",
+          "sourceIds": [
+            "palmeiras-report"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Na temporada de 2020,",
+            "en": "In the 2020 season",
+            "es": "En la temporada 2020"
+          },
+          "copy": {
+            "pt": "Na temporada de 2020, o Palmeiras conquistou Paulista, Copa do Brasil e Libertadores.",
+            "en": "In the 2020 season Palmeiras won the state league, Brazilian Cup and Libertadores.",
+            "es": "En la temporada 2020 Palmeiras ganó el estadual, la Copa de Brasil y la Libertadores."
+          }
+        }
+      ]
+    },
+    {
+      "aliases": [
+        "Real Madrid"
+      ],
+      "sources": [
+        {
+          "id": "uefa-madrid",
+          "title": "Madrid celebrate first 100 years",
+          "publisher": "UEFA",
+          "url": "https://www.uefa.com/news-media/news/0183-0f84385c57fe-3c1fd490e0e9-1000--madrid-celebrate-first-100-years/",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        },
+        {
+          "id": "uefa-final",
+          "title": "Madrid's dynasty begins",
+          "publisher": "UEFA",
+          "url": "https://www.uefa.com/uefachampionsleague/news/021f-0e8ff6a59488-11757c2bbc94-1000--legendary-moments-madrid-s-dynasty-begins/",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "madrid-founded",
+          "key": "madrid-founded",
+          "motif": "departure",
+          "value": "The Madrid club was founded in March 1902.",
+          "sourceIds": [
+            "uefa-madrid"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O clube de Madrid",
+            "en": "The Madrid club was",
+            "es": "El club de Madrid"
+          },
+          "copy": {
+            "pt": "O clube de Madrid foi fundado em março de 1902.",
+            "en": "The Madrid club was founded in March 1902.",
+            "es": "El club de Madrid se fundó en marzo de 1902."
+          }
+        },
+        {
+          "id": "madrid-white",
+          "key": "madrid-white",
+          "motif": "record",
+          "value": "UEFA traces the white colours to inspiration from London's Corinthians.",
+          "sourceIds": [
+            "uefa-madrid"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Segundo a UEFA, o",
+            "en": "UEFA traces the white",
+            "es": "La UEFA atribuye los"
+          },
+          "copy": {
+            "pt": "Segundo a UEFA, o uniforme branco foi inspirado no Corinthians de Londres.",
+            "en": "UEFA traces the white colours to inspiration from London's Corinthians.",
+            "es": "La UEFA atribuye los colores blancos al Corinthians de Londres."
+          }
+        },
+        {
+          "id": "madrid-title",
+          "key": "madrid-title",
+          "motif": "signal",
+          "value": "Madrid won its first Spanish league title in 1931.",
+          "sourceIds": [
+            "uefa-madrid"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O primeiro título espanhol",
+            "en": "Madrid won its first",
+            "es": "Madrid ganó su primer"
+          },
+          "copy": {
+            "pt": "O primeiro título espanhol do Madrid veio em 1931.",
+            "en": "Madrid won its first Spanish league title in 1931.",
+            "es": "Madrid ganó su primer título español en 1931."
+          }
+        },
+        {
+          "id": "madrid-europe",
+          "key": "madrid-europe",
+          "motif": "record",
+          "value": "Real Madrid won the inaugural European final in 1956.",
+          "sourceIds": [
+            "uefa-final"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O Real Madrid venceu",
+            "en": "Real Madrid won the",
+            "es": "El Real Madrid ganó"
+          },
+          "copy": {
+            "pt": "O Real Madrid venceu a final europeia inaugural em 1956.",
+            "en": "Real Madrid won the inaugural European final in 1956.",
+            "es": "El Real Madrid ganó la final europea inaugural en 1956."
+          }
+        }
+      ]
+    },
+    {
+      "aliases": [
+        "Corinthians"
+      ],
+      "sources": [
+        {
+          "id": "fifa-corinthians",
+          "title": "Cassio inspires Corinthians to title",
+          "publisher": "FIFA",
+          "url": "https://www.fifa.com/en/tournaments/mens/fifa-club-world-cup/saudi-arabia-2023/articles/cassio-corinthians-chelsea-heroics-2012",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "corinthians-final",
+          "key": "corinthians-final",
+          "motif": "signal",
+          "value": "Corinthians beat Chelsea 1–0 in the 2012 Club World Cup final.",
+          "sourceIds": [
+            "fifa-corinthians"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O Corinthians venceu o",
+            "en": "Corinthians beat Chelsea 1–0",
+            "es": "Corinthians venció al Chelsea"
+          },
+          "copy": {
+            "pt": "O Corinthians venceu o Chelsea por 1 a 0 na final mundial de clubes de 2012.",
+            "en": "Corinthians beat Chelsea 1–0 in the 2012 Club World Cup final.",
+            "es": "Corinthians venció al Chelsea por 1 a 0 en la final mundial de clubes de 2012."
+          }
+        },
+        {
+          "id": "corinthians-goal",
+          "key": "corinthians-goal",
+          "motif": "record",
+          "value": "Paolo Guerrero scored the only goal in that final.",
+          "sourceIds": [
+            "fifa-corinthians"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Paolo Guerrero marcou o",
+            "en": "Paolo Guerrero scored the",
+            "es": "Paolo Guerrero marcó el"
+          },
+          "copy": {
+            "pt": "Paolo Guerrero marcou o único gol daquela final.",
+            "en": "Paolo Guerrero scored the only goal in that final.",
+            "es": "Paolo Guerrero marcó el único gol de aquella final."
+          }
+        }
+      ]
+    },
+    {
+      "aliases": [
+        "Flamengo"
+      ],
+      "sources": [
+        {
+          "id": "fla-statute",
+          "title": "Estatuto do clube",
+          "publisher": "Flamengo",
+          "url": "https://images.flamengo.com.br/public/arquivos/transparencia/38/1685055648022.pdf",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "flamengo-founded",
+          "key": "flamengo-founded",
+          "motif": "departure",
+          "value": "Flamengo was founded on 15 November 1895.",
+          "sourceIds": [
+            "fla-statute"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O Flamengo foi fundado",
+            "en": "Flamengo was founded on",
+            "es": "Flamengo se fundó el"
+          },
+          "copy": {
+            "pt": "O Flamengo foi fundado em 15 de novembro de 1895.",
+            "en": "Flamengo was founded on 15 November 1895.",
+            "es": "Flamengo se fundó el 15 de noviembre de 1895."
+          }
+        }
+      ]
+    }
+  ]
+}

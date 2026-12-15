@@ -1,0 +1,375 @@
+{
+  "topics": [
+    {
+      "aliases": [
+        "Voyager",
+        "Golden Record",
+        "Disco de Ouro"
+      ],
+      "sources": [
+        {
+          "id": "nasa-contents",
+          "title": "Golden Record Contents",
+          "publisher": "NASA",
+          "url": "https://science.nasa.gov/mission/voyager/golden-record-contents/",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        },
+        {
+          "id": "nasa-cover",
+          "title": "Golden Record Cover",
+          "publisher": "NASA",
+          "url": "https://science.nasa.gov/mission/voyager/golden-record-cover/",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        },
+        {
+          "id": "nasa-mission",
+          "title": "Voyager",
+          "publisher": "NASA",
+          "url": "https://science.nasa.gov/mission/voyager/",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        },
+        {
+          "id": "nasa-making",
+          "title": "Making of the Golden Record",
+          "publisher": "NASA",
+          "url": "https://science.nasa.gov/mission/voyager/making-of-the-golden-record/",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        },
+        {
+          "id": "nasa-greetings",
+          "title": "Golden Record Greetings",
+          "publisher": "NASA",
+          "url": "https://science.nasa.gov/mission/voyager/golden-record-contents/greetings/",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "launch",
+          "key": "launch",
+          "motif": "departure",
+          "value": "The Voyager spacecraft launched in 1977.",
+          "sourceIds": [
+            "nasa-mission"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "As sondas Voyager foram",
+            "en": "The Voyager spacecraft launched",
+            "es": "Las sondas Voyager despegaron"
+          },
+          "copy": {
+            "pt": "As sondas Voyager foram lançadas em 1977.",
+            "en": "The Voyager spacecraft launched in 1977.",
+            "es": "Las sondas Voyager despegaron en 1977."
+          }
+        },
+        {
+          "id": "record",
+          "key": "record",
+          "motif": "record",
+          "value": "Each spacecraft carried a gold-plated phonograph record.",
+          "sourceIds": [
+            "nasa-contents"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Cada sonda levou um",
+            "en": "Each spacecraft carried a",
+            "es": "Cada sonda llevó un"
+          },
+          "copy": {
+            "pt": "Cada sonda levou um disco fonográfico banhado a ouro.",
+            "en": "Each spacecraft carried a gold-plated phonograph record.",
+            "es": "Cada sonda llevó un disco fonográfico dorado."
+          }
+        },
+        {
+          "id": "committee",
+          "key": "committee",
+          "motif": "signal",
+          "value": "A committee chaired by Carl Sagan selected the contents.",
+          "sourceIds": [
+            "nasa-contents"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Um comitê presidido por",
+            "en": "A committee chaired by",
+            "es": "Un comité presidido por"
+          },
+          "copy": {
+            "pt": "Um comitê presidido por Carl Sagan selecionou o conteúdo.",
+            "en": "A committee chaired by Carl Sagan selected the contents.",
+            "es": "Un comité presidido por Carl Sagan seleccionó el contenido."
+          }
+        },
+        {
+          "id": "pictures",
+          "key": "pictures",
+          "motif": "record",
+          "value": "The record contains 115 images encoded in analog form.",
+          "sourceIds": [
+            "nasa-contents"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O disco reúne 115",
+            "en": "The record contains 115",
+            "es": "El disco contiene 115"
+          },
+          "copy": {
+            "pt": "O disco reúne 115 imagens em formato analógico.",
+            "en": "The record contains 115 images encoded in analog form.",
+            "es": "El disco contiene 115 imágenes analógicas."
+          }
+        },
+        {
+          "id": "greetings",
+          "key": "greetings",
+          "motif": "sound",
+          "value": "The greetings represent 55 languages.",
+          "sourceIds": [
+            "nasa-greetings"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "As saudações representam 55",
+            "en": "The greetings represent 55",
+            "es": "Los saludos representan 55"
+          },
+          "copy": {
+            "pt": "As saudações representam 55 idiomas.",
+            "en": "The greetings represent 55 languages.",
+            "es": "Los saludos representan 55 idiomas."
+          }
+        },
+        {
+          "id": "nature",
+          "key": "nature",
+          "motif": "sound",
+          "value": "The record includes wind, thunder, birds and whales.",
+          "sourceIds": [
+            "nasa-contents"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O disco inclui sons",
+            "en": "The record includes wind,",
+            "es": "El disco incluye viento,"
+          },
+          "copy": {
+            "pt": "O disco inclui sons de vento, trovões, aves e baleias.",
+            "en": "The record includes wind, thunder, birds and whales.",
+            "es": "El disco incluye viento, truenos, aves y ballenas."
+          }
+        },
+        {
+          "id": "music",
+          "key": "music",
+          "motif": "sound",
+          "value": "The music draws on different cultures and eras.",
+          "sourceIds": [
+            "nasa-contents"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A música reúne tradições",
+            "en": "The music draws on",
+            "es": "La música reúne culturas"
+          },
+          "copy": {
+            "pt": "A música reúne tradições de culturas e épocas diferentes.",
+            "en": "The music draws on different cultures and eras.",
+            "es": "La música reúne culturas y épocas diferentes."
+          }
+        },
+        {
+          "id": "messages",
+          "key": "messages",
+          "motif": "signal",
+          "value": "The record includes printed messages from Carter and Waldheim.",
+          "sourceIds": [
+            "nasa-contents"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O disco inclui mensagens",
+            "en": "The record includes printed",
+            "es": "El disco incluye mensajes"
+          },
+          "copy": {
+            "pt": "O disco inclui mensagens impressas de Carter e Waldheim.",
+            "en": "The record includes printed messages from Carter and Waldheim.",
+            "es": "El disco incluye mensajes impresos de Carter y Waldheim."
+          }
+        },
+        {
+          "id": "copper",
+          "key": "copper",
+          "motif": "record",
+          "value": "The record is made of gold-plated copper.",
+          "sourceIds": [
+            "nasa-making"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O disco é feito",
+            "en": "The record is made",
+            "es": "El disco es de"
+          },
+          "copy": {
+            "pt": "O disco é feito de cobre recoberto de ouro.",
+            "en": "The record is made of gold-plated copper.",
+            "es": "El disco es de cobre recubierto de oro."
+          }
+        },
+        {
+          "id": "cover",
+          "key": "cover",
+          "motif": "record",
+          "value": "An aluminum cover protects the record.",
+          "sourceIds": [
+            "nasa-making"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Uma cobertura de alumínio",
+            "en": "An aluminum cover protects",
+            "es": "Una cubierta de aluminio"
+          },
+          "copy": {
+            "pt": "Uma cobertura de alumínio protege o disco.",
+            "en": "An aluminum cover protects the record.",
+            "es": "Una cubierta de aluminio protege el disco."
+          }
+        },
+        {
+          "id": "stylus",
+          "key": "stylus",
+          "motif": "record",
+          "value": "The cover drawing shows the stylus starting position.",
+          "sourceIds": [
+            "nasa-cover"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O desenho da capa",
+            "en": "The cover drawing shows",
+            "es": "El dibujo muestra la"
+          },
+          "copy": {
+            "pt": "O desenho da capa mostra a posição inicial da agulha.",
+            "en": "The cover drawing shows the stylus starting position.",
+            "es": "El dibujo muestra la posición inicial de la aguja."
+          }
+        },
+        {
+          "id": "rotation",
+          "key": "rotation",
+          "motif": "pulsars",
+          "value": "The cover expresses rotation time in units tied to hydrogen.",
+          "sourceIds": [
+            "nasa-cover"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A capa indica o",
+            "en": "The cover expresses rotation",
+            "es": "La cubierta expresa la"
+          },
+          "copy": {
+            "pt": "A capa indica o tempo de rotação em unidades ligadas ao hidrogênio.",
+            "en": "The cover expresses rotation time in units tied to hydrogen.",
+            "es": "La cubierta expresa la rotación en unidades ligadas al hidrógeno."
+          }
+        },
+        {
+          "id": "map",
+          "key": "map",
+          "motif": "pulsars",
+          "value": "A map locates the Solar System relative to 14 pulsars.",
+          "sourceIds": [
+            "nasa-cover"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Um mapa situa o",
+            "en": "A map locates the",
+            "es": "Un mapa sitúa el"
+          },
+          "copy": {
+            "pt": "Um mapa situa o Sistema Solar em relação a 14 pulsares.",
+            "en": "A map locates the Solar System relative to 14 pulsars.",
+            "es": "Un mapa sitúa el Sistema Solar respecto a 14 púlsares."
+          }
+        },
+        {
+          "id": "picture-key",
+          "key": "picture-key",
+          "motif": "pulsars",
+          "value": "A circle in the first image helps check the proportions.",
+          "sourceIds": [
+            "nasa-cover"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Um círculo na primeira",
+            "en": "A circle in the",
+            "es": "Un círculo en la"
+          },
+          "copy": {
+            "pt": "Um círculo na primeira imagem ajuda a conferir as proporções.",
+            "en": "A circle in the first image helps check the proportions.",
+            "es": "Un círculo en la primera imagen ayuda a comprobar las proporciones."
+          }
+        },
+        {
+          "id": "uranium",
+          "key": "uranium",
+          "motif": "pulsars",
+          "value": "The cover carries uranium-238 to help estimate elapsed time.",
+          "sourceIds": [
+            "nasa-cover"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A cobertura contém urânio-238",
+            "en": "The cover carries uranium-238",
+            "es": "La cubierta contiene uranio-238"
+          },
+          "copy": {
+            "pt": "A cobertura contém urânio-238 para ajudar a estimar o tempo decorrido.",
+            "en": "The cover carries uranium-238 to help estimate elapsed time.",
+            "es": "La cubierta contiene uranio-238 para estimar el tiempo transcurrido."
+          }
+        },
+        {
+          "id": "boundary",
+          "key": "boundary",
+          "motif": "earth",
+          "value": "Voyager 1 reached the interstellar boundary in 2012 and Voyager 2 in 2018.",
+          "sourceIds": [
+            "nasa-mission"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A Voyager 1 alcançou",
+            "en": "Voyager 1 reached the",
+            "es": "Voyager 1 alcanzó la"
+          },
+          "copy": {
+            "pt": "A Voyager 1 alcançou a fronteira interestelar em 2012 e a Voyager 2 em 2018.",
+            "en": "Voyager 1 reached the interstellar boundary in 2012 and Voyager 2 in 2018.",
+            "es": "Voyager 1 alcanzó la frontera interestelar en 2012 y Voyager 2 en 2018."
+          }
+        }
+      ]
+    }
+  ]
+}

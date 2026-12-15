@@ -1,0 +1,220 @@
+{
+  "topics": [
+    {
+      "aliases": [
+        "Superman",
+        "Clark Kent",
+        "Kal-El"
+      ],
+      "sources": [
+        {
+          "id": "dc-superman",
+          "title": "Superman",
+          "publisher": "DC",
+          "url": "https://www.dc.com/characters/superman",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "superman-debut",
+          "key": "superman-debut",
+          "motif": "record",
+          "value": "Superman debuted in Action Comics #1 in 1938.",
+          "sourceIds": [
+            "dc-superman"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Superman estreou em Action",
+            "en": "Superman debuted in Action",
+            "es": "Superman debutó en Action"
+          },
+          "copy": {
+            "pt": "Superman estreou em Action Comics nº 1, em 1938.",
+            "en": "Superman debuted in Action Comics #1 in 1938.",
+            "es": "Superman debutó en Action Comics nº 1 en 1938."
+          }
+        },
+        {
+          "id": "superman-identity",
+          "key": "superman-identity",
+          "motif": "signal",
+          "value": "Clark Kent and Kal-El are identities associated with Superman.",
+          "sourceIds": [
+            "dc-superman"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Clark Kent e Kal-El",
+            "en": "Clark Kent and Kal-El",
+            "es": "Clark Kent y Kal-El"
+          },
+          "copy": {
+            "pt": "Clark Kent e Kal-El são identidades associadas ao Superman.",
+            "en": "Clark Kent and Kal-El are identities associated with Superman.",
+            "es": "Clark Kent y Kal-El son identidades asociadas a Superman."
+          }
+        },
+        {
+          "id": "superman-city",
+          "key": "superman-city",
+          "motif": "earth",
+          "value": "Superman operates in Metropolis and works as a reporter.",
+          "sourceIds": [
+            "dc-superman"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Superman atua em Metrópolis",
+            "en": "Superman operates in Metropolis",
+            "es": "Superman actúa en Metrópolis"
+          },
+          "copy": {
+            "pt": "Superman atua em Metrópolis e trabalha como repórter.",
+            "en": "Superman operates in Metropolis and works as a reporter.",
+            "es": "Superman actúa en Metrópolis y trabaja como reportero."
+          }
+        }
+      ]
+    },
+    {
+      "aliases": [
+        "Batman",
+        "Bruce Wayne"
+      ],
+      "sources": [
+        {
+          "id": "dc-batman",
+          "title": "Batman",
+          "publisher": "DC",
+          "url": "https://www.dc.com/characters/batman",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "batman-debut",
+          "key": "batman-debut",
+          "motif": "record",
+          "value": "Batman first appeared in Detective Comics #27 in 1939.",
+          "sourceIds": [
+            "dc-batman"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Batman apareceu em Detective",
+            "en": "Batman first appeared in",
+            "es": "Batman apareció en Detective"
+          },
+          "copy": {
+            "pt": "Batman apareceu em Detective Comics nº 27, em 1939.",
+            "en": "Batman first appeared in Detective Comics #27 in 1939.",
+            "es": "Batman apareció en Detective Comics nº 27 en 1939."
+          }
+        },
+        {
+          "id": "batman-identity",
+          "key": "batman-identity",
+          "motif": "signal",
+          "value": "Bruce Wayne is Batman's civilian identity.",
+          "sourceIds": [
+            "dc-batman"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Bruce Wayne é a",
+            "en": "Bruce Wayne is Batman's",
+            "es": "Bruce Wayne es la"
+          },
+          "copy": {
+            "pt": "Bruce Wayne é a identidade civil de Batman.",
+            "en": "Bruce Wayne is Batman's civilian identity.",
+            "es": "Bruce Wayne es la identidad civil de Batman."
+          }
+        },
+        {
+          "id": "batman-city",
+          "key": "batman-city",
+          "motif": "earth",
+          "value": "Gotham City is Batman's base.",
+          "sourceIds": [
+            "dc-batman"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Gotham City é a",
+            "en": "Gotham City is Batman's",
+            "es": "Gotham City es la"
+          },
+          "copy": {
+            "pt": "Gotham City é a base de Batman.",
+            "en": "Gotham City is Batman's base.",
+            "es": "Gotham City es la base de Batman."
+          }
+        }
+      ]
+    },
+    {
+      "aliases": [
+        "Spider-Man",
+        "Homem-Aranha",
+        "Peter Parker"
+      ],
+      "sources": [
+        {
+          "id": "marvel-lee",
+          "title": "Stan Lee reading list",
+          "publisher": "Marvel",
+          "url": "https://share.marvel.com/comics/discover/546/stan-lee",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "spider-debut",
+          "key": "spider-debut",
+          "motif": "record",
+          "value": "Peter Parker appeared in Amazing Fantasy #15 in 1962.",
+          "sourceIds": [
+            "marvel-lee"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Peter Parker apareceu em",
+            "en": "Peter Parker appeared in",
+            "es": "Peter Parker apareció en"
+          },
+          "copy": {
+            "pt": "Peter Parker apareceu em Amazing Fantasy nº 15, de 1962.",
+            "en": "Peter Parker appeared in Amazing Fantasy #15 in 1962.",
+            "es": "Peter Parker apareció en Amazing Fantasy nº 15 en 1962."
+          }
+        },
+        {
+          "id": "spider-origin",
+          "key": "spider-origin",
+          "motif": "signal",
+          "value": "In his origin story, a radioactive spider gives Peter Parker powers.",
+          "sourceIds": [
+            "marvel-lee"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Na origem, uma aranha",
+            "en": "In his origin story,",
+            "es": "En su origen, una"
+          },
+          "copy": {
+            "pt": "Na origem, uma aranha radioativa dá poderes a Peter Parker.",
+            "en": "In his origin story, a radioactive spider gives Peter Parker powers.",
+            "es": "En su origen, una araña radiactiva da poderes a Peter Parker."
+          }
+        }
+      ]
+    }
+  ]
+}

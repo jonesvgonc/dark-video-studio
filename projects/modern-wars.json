@@ -1,0 +1,302 @@
+{
+  "topics": [
+    {
+      "aliases": [
+        "Primeira Guerra Mundial",
+        "World War I"
+      ],
+      "sources": [
+        {
+          "id": "ushmm-wwi",
+          "title": "World War I",
+          "publisher": "US Holocaust Memorial Museum",
+          "url": "https://encyclopedia.ushmm.org/content/en/article/world-war-i",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "wwi-period",
+          "key": "wwi-period",
+          "motif": "departure",
+          "value": "World War I lasted from 1914 to 1918.",
+          "sourceIds": [
+            "ushmm-wwi"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A Primeira Guerra Mundial",
+            "en": "World War I lasted",
+            "es": "La Primera Guerra Mundial"
+          },
+          "copy": {
+            "pt": "A Primeira Guerra Mundial ocorreu entre 1914 e 1918.",
+            "en": "World War I lasted from 1914 to 1918.",
+            "es": "La Primera Guerra Mundial ocurrió entre 1914 y 1918."
+          }
+        },
+        {
+          "id": "versailles",
+          "key": "versailles",
+          "motif": "record",
+          "value": "The 1919 Treaty of Versailles imposed territorial losses on Germany.",
+          "sourceIds": [
+            "ushmm-wwi"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O tratado de Versalhes",
+            "en": "The 1919 Treaty of",
+            "es": "El tratado de Versalles"
+          },
+          "copy": {
+            "pt": "O tratado de Versalhes de 1919 impôs perdas territoriais à Alemanha.",
+            "en": "The 1919 Treaty of Versailles imposed territorial losses on Germany.",
+            "es": "El tratado de Versalles de 1919 impuso pérdidas territoriales a Alemania."
+          }
+        }
+      ]
+    },
+    {
+      "aliases": [
+        "Segunda Guerra Mundial",
+        "World War II"
+      ],
+      "sources": [
+        {
+          "id": "ushmm-wwii",
+          "title": "World War II: Key Dates",
+          "publisher": "US Holocaust Memorial Museum",
+          "url": "https://encyclopedia.ushmm.org/content/en/article/the-holocaust-and-world-war-ii-key-dates?series=7",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "wwii-poland",
+          "key": "wwii-poland",
+          "motif": "departure",
+          "value": "Germany's invasion of Poland in September 1939 began the war in Europe.",
+          "sourceIds": [
+            "ushmm-wwii"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A invasão alemã da",
+            "en": "Germany's invasion of Poland",
+            "es": "La invasión alemana de"
+          },
+          "copy": {
+            "pt": "A invasão alemã da Polônia em setembro de 1939 iniciou a guerra na Europa.",
+            "en": "Germany's invasion of Poland in September 1939 began the war in Europe.",
+            "es": "La invasión alemana de Polonia en septiembre de 1939 inició la guerra en Europa."
+          }
+        },
+        {
+          "id": "wwii-normandy",
+          "key": "wwii-normandy",
+          "motif": "earth",
+          "value": "In July 1944 Anglo-American forces broke out of Normandy.",
+          "sourceIds": [
+            "ushmm-wwii"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Em julho de 1944,",
+            "en": "In July 1944 Anglo-American",
+            "es": "En julio de 1944"
+          },
+          "copy": {
+            "pt": "Em julho de 1944, forças anglo-americanas avançaram a partir da Normandia.",
+            "en": "In July 1944 Anglo-American forces broke out of Normandy.",
+            "es": "En julio de 1944 fuerzas angloamericanas avanzaron desde Normandía."
+          }
+        }
+      ]
+    },
+    {
+      "aliases": [
+        "Guerra da Coreia",
+        "Korean War"
+      ],
+      "sources": [
+        {
+          "id": "state-korea",
+          "title": "Korean War and Japan's Recovery",
+          "publisher": "US Department of State",
+          "url": "https://history.state.gov/milestones/1945-1952/korean-war",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        },
+        {
+          "id": "un-korea",
+          "title": "Agreement Concerning a Military Armistice in Korea",
+          "publisher": "United Nations",
+          "url": "https://peacemaker.un.org/en/node/9209",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "korea-context",
+          "key": "korea-context",
+          "motif": "signal",
+          "value": "The Korean War made the peninsula a major Cold War battleground for US leaders.",
+          "sourceIds": [
+            "state-korea"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A Guerra da Coreia",
+            "en": "The Korean War made",
+            "es": "La guerra de Corea"
+          },
+          "copy": {
+            "pt": "A Guerra da Coreia tornou a península um ponto central da Guerra Fria para os Estados Unidos.",
+            "en": "The Korean War made the peninsula a major Cold War battleground for US leaders.",
+            "es": "La guerra de Corea convirtió la península en un punto central de la Guerra Fría para Estados Unidos."
+          }
+        },
+        {
+          "id": "korea-armistice",
+          "key": "korea-armistice",
+          "motif": "record",
+          "value": "The Korean armistice was signed on 27 July 1953 and established a demilitarized zone.",
+          "sourceIds": [
+            "un-korea"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O armistício da Coreia",
+            "en": "The Korean armistice was",
+            "es": "El armisticio de Corea"
+          },
+          "copy": {
+            "pt": "O armistício da Coreia foi assinado em 27 de julho de 1953 e estabeleceu uma zona desmilitarizada.",
+            "en": "The Korean armistice was signed on 27 July 1953 and established a demilitarized zone.",
+            "es": "El armisticio de Corea se firmó el 27 de julio de 1953 y estableció una zona desmilitarizada."
+          }
+        }
+      ]
+    },
+    {
+      "aliases": [
+        "Guerra do Vietnã",
+        "Vietnam War"
+      ],
+      "sources": [
+        {
+          "id": "state-vietnam",
+          "title": "Ending the Vietnam War",
+          "publisher": "US Department of State",
+          "url": "https://history.state.gov/milestones/1969-1976/ending-vietnam",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "vietnam-withdrawal",
+          "key": "vietnam-withdrawal",
+          "motif": "departure",
+          "value": "The Nixon administration began withdrawing US forces while negotiating an end to US involvement.",
+          "sourceIds": [
+            "state-vietnam"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O governo Nixon iniciou",
+            "en": "The Nixon administration began",
+            "es": "El gobierno de Nixon"
+          },
+          "copy": {
+            "pt": "O governo Nixon iniciou a retirada de forças americanas enquanto negociava o fim da participação dos EUA.",
+            "en": "The Nixon administration began withdrawing US forces while negotiating an end to US involvement.",
+            "es": "El gobierno de Nixon inició la retirada de fuerzas estadounidenses mientras negociaba el fin de su participación."
+          }
+        }
+      ]
+    },
+    {
+      "aliases": [
+        "Guerra do Golfo",
+        "Gulf War"
+      ],
+      "sources": [
+        {
+          "id": "un-iraq",
+          "title": "Iraq chronology",
+          "publisher": "United Nations",
+          "url": "https://digitallibrary.un.org/record/503768/files/Iraq_DS.pdf",
+          "accessedOn": "2026-12-15",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "kuwait-invasion",
+          "key": "kuwait-invasion",
+          "motif": "earth",
+          "value": "Iraq invaded Kuwait on 2 August 1990.",
+          "sourceIds": [
+            "un-iraq"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O Iraque invadiu o",
+            "en": "Iraq invaded Kuwait on",
+            "es": "Irak invadió Kuwait el"
+          },
+          "copy": {
+            "pt": "O Iraque invadiu o Kuwait em 2 de agosto de 1990.",
+            "en": "Iraq invaded Kuwait on 2 August 1990.",
+            "es": "Irak invadió Kuwait el 2 de agosto de 1990."
+          }
+        },
+        {
+          "id": "un-response",
+          "key": "un-response",
+          "motif": "record",
+          "value": "The Security Council condemned the invasion and demanded Iraqi withdrawal.",
+          "sourceIds": [
+            "un-iraq"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O Conselho de Segurança",
+            "en": "The Security Council condemned",
+            "es": "El Consejo de Seguridad"
+          },
+          "copy": {
+            "pt": "O Conselho de Segurança condenou a invasão e exigiu a retirada iraquiana.",
+            "en": "The Security Council condemned the invasion and demanded Iraqi withdrawal.",
+            "es": "El Consejo de Seguridad condenó la invasión y exigió la retirada iraquí."
+          }
+        },
+        {
+          "id": "gulf-coalition",
+          "key": "gulf-coalition",
+          "motif": "signal",
+          "value": "In January 1991 a US-led coalition began air attacks on Iraq.",
+          "sourceIds": [
+            "un-iraq"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Em janeiro de 1991,",
+            "en": "In January 1991 a",
+            "es": "En enero de 1991"
+          },
+          "copy": {
+            "pt": "Em janeiro de 1991, uma coalizão liderada pelos EUA iniciou ataques aéreos contra o Iraque.",
+            "en": "In January 1991 a US-led coalition began air attacks on Iraq.",
+            "es": "En enero de 1991 una coalición liderada por EE. UU. inició ataques aéreos contra Irak."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,695 @@
+{
+  "topics": [
+    {
+      "aliases": [
+        "Brasil na Segunda Guerra Mundial",
+        "participação do Brasil na Segunda Guerra Mundial",
+        "Brazil World War II"
+      ],
+      "sources": [
+        {
+          "id": "planalto-defesa",
+          "title": "Decreto nº 12.725 — Histórico da participação brasileira na Segunda Guerra Mundial",
+          "publisher": "Presidência da República",
+          "url": "https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/decreto/d12725.htm",
+          "accessedOn": "2026-12-08",
+          "reliability": "high"
+        },
+        {
+          "id": "fgv-vargas",
+          "title": "Getúlio Vargas",
+          "publisher": "FGV CPDOC",
+          "url": "https://cpdoc.fgv.br/biografias/getulio-vargas",
+          "accessedOn": "2026-12-08",
+          "reliability": "high"
+        },
+        {
+          "id": "fgv-atlas",
+          "title": "Brasil na Segunda Guerra Mundial",
+          "publisher": "Atlas Histórico do Brasil — FGV CPDOC",
+          "url": "https://atlas.fgv.br/verbete/7792",
+          "accessedOn": "2026-12-08",
+          "reliability": "high"
+        },
+        {
+          "id": "funag-feb",
+          "title": "Itamaraty e a Força Expedicionária Brasileira",
+          "publisher": "Fundação Alexandre de Gusmão — Ministério das Relações Exteriores",
+          "url": "https://funag.gov.br/biblioteca-nova/pdf/mostraPdf/1/751/itamaraty_e_a_forca_expedicionaria_brasileira_feb%3A_o_legado_da_participacao_do_brasil_na_segunda_guerra_mundial_como_ativo_de_politica_externa_o",
+          "accessedOn": "2026-12-08",
+          "reliability": "high"
+        },
+        {
+          "id": "defense-white-paper",
+          "title": "Livro Branco de Defesa Nacional — II Guerra Mundial",
+          "publisher": "Ministério da Defesa",
+          "url": "https://www.gov.br/defesa/pt-br/assuntos/copy_of_estado-e-defesa/livro_branco_congresso_nacional.pdf",
+          "accessedOn": "2026-12-08",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "neutrality-until-1941",
+          "motif": "departure",
+          "key": "neutrality-until",
+          "value": "neutrality through 1941",
+          "sourceIds": [
+            "fgv-vargas"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Neutralidade sob pressão",
+            "en": "Neutrality under pressure",
+            "es": "Neutralidad bajo presión"
+          },
+          "copy": {
+            "pt": "Quando a guerra começou, em 1939, o governo de Getúlio Vargas manteve o Brasil neutro até 1941.",
+            "en": "When the war began in 1939, Getúlio Vargas’s government kept Brazil neutral through 1941.",
+            "es": "Cuando comenzó la guerra en 1939, el gobierno de Getúlio Vargas mantuvo a Brasil neutral hasta 1941."
+          }
+        },
+        {
+          "id": "bases-and-steel",
+          "motif": "departure",
+          "key": "us-agreement",
+          "value": "steel financing exchanged for northeastern bases",
+          "sourceIds": [
+            "fgv-vargas"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Acordo por aço e bases",
+            "en": "An agreement over steel and bases",
+            "es": "Un acuerdo sobre acero y bases"
+          },
+          "copy": {
+            "pt": "Em 1941, Brasil e Estados Unidos firmaram um acordo: o governo americano financiaria a primeira siderúrgica brasileira, e o Brasil permitiria bases militares no Nordeste.",
+            "en": "In 1941, Brazil and the United States agreed that the US would finance Brazil’s first steel mill in exchange for military bases in the Northeast.",
+            "es": "En 1941, Brasil y Estados Unidos acordaron que EE. UU. financiaría la primera siderúrgica brasileña a cambio de bases militares en el Nordeste."
+          }
+        },
+        {
+          "id": "attacks-toll",
+          "motif": "signal",
+          "key": "merchant-attack-deaths",
+          "value": "982 crew and passengers died between March 1941 and October 1943",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O custo no Atlântico",
+            "en": "The cost in the Atlantic",
+            "es": "El costo en el Atlántico"
+          },
+          "copy": {
+            "pt": "O registro histórico da Presidência contabiliza 982 tripulantes e passageiros mortos em ataques a navios mercantes brasileiros entre março de 1941 e outubro de 1943.",
+            "en": "The Presidency’s historical account records 982 crew members and passengers killed in attacks on Brazilian merchant ships between March 1941 and October 1943.",
+            "es": "El registro histórico de la Presidencia contabiliza 982 tripulantes y pasajeros muertos en ataques a buques mercantes brasileños entre marzo de 1941 y octubre de 1943."
+          }
+        },
+        {
+          "id": "funag-attacks-toll",
+          "motif": "signal",
+          "key": "merchant-attack-deaths",
+          "value": "976 dead or missing in the FUNAG ship-by-ship table for Axis submarine sinkings",
+          "sourceIds": [
+            "funag-feb"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Uma divergência nos registros",
+            "en": "A discrepancy in the records",
+            "es": "Una discrepancia en los registros"
+          },
+          "copy": {
+            "pt": "A tabela navio a navio reproduzida no estudo da FUNAG totaliza 976 mortos ou desaparecidos. Esse total difere dos 982 registrados no histórico da Presidência e precisa de apuração antes de ser usado como um número único.",
+            "en": "The ship-by-ship table reproduced in the FUNAG study totals 976 dead or missing. This differs from the 982 in the Presidency’s historical account and must be reconciled before a single figure is used.",
+            "es": "La tabla buque por buque reproducida en el estudio de FUNAG suma 976 muertos o desaparecidos. Difiere de los 982 del registro histórico de la Presidencia y debe aclararse antes de usar una cifra única."
+          }
+        },
+        {
+          "id": "august-cabotage",
+          "motif": "signal",
+          "key": "august-torpedoes",
+          "value": "six cabotage ships torpedoed August 15-19, 1942; 607 deaths",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Cinco dias de agosto",
+            "en": "Five days in August",
+            "es": "Cinco días de agosto"
+          },
+          "copy": {
+            "pt": "Entre 15 e 19 de agosto de 1942, seis navios de cabotagem foram torpedeados; 607 pessoas morreram nesses ataques.",
+            "en": "Between August 15 and 19, 1942, six coastal ships were torpedoed; 607 people died in those attacks.",
+            "es": "Entre el 15 y el 19 de agosto de 1942, seis buques de cabotaje fueron torpedeados; 607 personas murieron en esos ataques."
+          }
+        },
+        {
+          "id": "war-declaration",
+          "motif": "signal",
+          "key": "war-declaration",
+          "value": "state of war against Germany and Italy declared August 31, 1942",
+          "sourceIds": [
+            "fgv-atlas"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A declaração de guerra",
+            "en": "The declaration of war",
+            "es": "La declaración de guerra"
+          },
+          "copy": {
+            "pt": "O Brasil declarou estado de beligerância em 22 de agosto de 1942 e, em 31 de agosto, declarou guerra à Alemanha e à Itália.",
+            "en": "Brazil declared a state of belligerency on August 22, 1942, then declared war on Germany and Italy on August 31.",
+            "es": "Brasil declaró el estado de beligerancia el 22 de agosto de 1942 y, el 31 de agosto, declaró la guerra a Alemania e Italia."
+          }
+        },
+        {
+          "id": "feb-created",
+          "motif": "departure",
+          "key": "feb-formed",
+          "value": "FEB structured by ministerial order on August 9, 1943",
+          "sourceIds": [
+            "fgv-atlas"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A FEB toma forma",
+            "en": "The FEB takes shape",
+            "es": "La FEB toma forma"
+          },
+          "copy": {
+            "pt": "A Força Expedicionária Brasileira foi estruturada em 9 de agosto de 1943, como uma divisão de infantaria expedicionária e órgãos de apoio.",
+            "en": "The Brazilian Expeditionary Force was structured on August 9, 1943, as an expeditionary infantry division with supporting units.",
+            "es": "La Fuerza Expedicionaria Brasileña se estructuró el 9 de agosto de 1943 como una división de infantería expedicionaria con unidades de apoyo."
+          }
+        },
+        {
+          "id": "feb-size",
+          "motif": "departure",
+          "key": "feb-total",
+          "value": "25,334 Brazilian personnel sent to Italy",
+          "sourceIds": [
+            "funag-feb"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Uma força de 25 mil",
+            "en": "A force of 25,000",
+            "es": "Una fuerza de 25.000"
+          },
+          "copy": {
+            "pt": "O levantamento reproduzido pela FUNAG registra 25.334 brasileiros enviados à Itália, incluindo a divisão, o depósito de pessoal e órgãos não divisionários.",
+            "en": "The figures reproduced by FUNAG record 25,334 Brazilians sent to Italy, including the division, personnel depot and non-divisional units.",
+            "es": "Las cifras reproducidas por FUNAG registran 25.334 brasileños enviados a Italia, incluida la división, el depósito de personal y unidades no divisionarias."
+          }
+        },
+        {
+          "id": "feb-first-arrival",
+          "motif": "departure",
+          "key": "feb-arrival",
+          "value": "first Brazilian echelon arrived in Naples July 16, 1944",
+          "sourceIds": [
+            "funag-feb"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A chegada à Itália",
+            "en": "Arrival in Italy",
+            "es": "La llegada a Italia"
+          },
+          "copy": {
+            "pt": "O primeiro escalão brasileiro chegou a Nápoles em 16 de julho de 1944; depois, os soldados seguiram para treinamento e operações com o Quinto Exército dos Estados Unidos.",
+            "en": "The first Brazilian echelon reached Naples on July 16, 1944, then continued into training and operations with the US Fifth Army.",
+            "es": "El primer escalón brasileño llegó a Nápoles el 16 de julio de 1944 y después siguió para entrenarse y operar con el Quinto Ejército de Estados Unidos."
+          }
+        },
+        {
+          "id": "feb-us-fifth",
+          "motif": "departure",
+          "key": "feb-command",
+          "value": "FEB integrated with the US Fifth Army",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Sob o Quinto Exército",
+            "en": "With the Fifth Army",
+            "es": "Con el Quinto Ejército"
+          },
+          "copy": {
+            "pt": "Na campanha da Itália, a FEB integrou o Quinto Exército dos Estados Unidos.",
+            "en": "In the Italian campaign, the Brazilian Expeditionary Force served as part of the US Fifth Army.",
+            "es": "En la campaña de Italia, la Fuerza Expedicionaria Brasileña formó parte del Quinto Ejército de Estados Unidos."
+          }
+        },
+        {
+          "id": "training-us",
+          "motif": "departure",
+          "key": "officer-training",
+          "value": "Brazilian officers attended courses in the United States, including a three-month Fort Leavenworth course for most",
+          "sourceIds": [
+            "fgv-atlas"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Preparação e treinamento",
+            "en": "Preparation and training",
+            "es": "Preparación y entrenamiento"
+          },
+          "copy": {
+            "pt": "Durante a organização da FEB, vários oficiais brasileiros fizeram cursos em bases americanas; a maioria passou três meses na Escola de Comando e Estado-Maior de Fort Leavenworth.",
+            "en": "During the FEB’s organization, Brazilian officers took courses at US military bases; most spent three months at Fort Leavenworth’s Command and General Staff School.",
+            "es": "Durante la organización de la FEB, varios oficiales brasileños tomaron cursos en bases estadounidenses; la mayoría pasó tres meses en la Escuela de Comando y Estado Mayor de Fort Leavenworth."
+          }
+        },
+        {
+          "id": "monte-castello",
+          "motif": "earth",
+          "key": "monte-castello",
+          "value": "first successful FEB operation was the attack on Monte Castello after heavy losses",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Monte Castello",
+            "en": "Monte Castello",
+            "es": "Monte Castello"
+          },
+          "copy": {
+            "pt": "Após perdas pesadas, a primeira operação bem-sucedida da FEB foi o ataque à posição fortificada de Monte Castello, ocupada por uma divisão inimiga experiente.",
+            "en": "After heavy losses, the FEB’s first successful operation was an attack on the fortified position of Monte Castello, held by an experienced enemy division.",
+            "es": "Tras sufrir fuertes pérdidas, la primera operación exitosa de la FEB fue el ataque a la posición fortificada de Monte Castello, ocupada por una división enemiga experimentada."
+          }
+        },
+        {
+          "id": "abetaia-seventeen",
+          "motif": "earth",
+          "key": "abetaia-17",
+          "value": "17 FEB soldiers died in the December 12, 1944 attack near Abetaia",
+          "sourceIds": [
+            "funag-feb"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Os 17 de Abetaia",
+            "en": "The 17 of Abetaia",
+            "es": "Los 17 de Abetaia"
+          },
+          "copy": {
+            "pt": "No quarto ataque brasileiro a Monte Castello, em 12 de dezembro de 1944, dezessete integrantes da FEB morreram perto de Abetaia; seus corpos só foram resgatados em fevereiro de 1945.",
+            "en": "During the fourth Brazilian attack on Monte Castello on December 12, 1944, seventeen FEB soldiers died near Abetaia; their bodies were recovered only in February 1945.",
+            "es": "En el cuarto ataque brasileño a Monte Castello, el 12 de diciembre de 1944, murieron diecisiete soldados de la FEB cerca de Abetaia; sus cuerpos solo se recuperaron en febrero de 1945."
+          }
+        },
+        {
+          "id": "feb-prisoners",
+          "motif": "signal",
+          "key": "feb-prisoners",
+          "value": "FEB captured 20,573 prisoners according to the FUNAG summary table",
+          "sourceIds": [
+            "funag-feb"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Prisioneiros de guerra",
+            "en": "Prisoners of war",
+            "es": "Prisioneros de guerra"
+          },
+          "copy": {
+            "pt": "A tabela-resumo reproduzida pela FUNAG contabiliza 20.573 prisioneiros de guerra capturados pela FEB.",
+            "en": "The summary table reproduced by FUNAG counts 20,573 prisoners of war captured by the FEB.",
+            "es": "La tabla-resumen reproducida por FUNAG contabiliza 20.573 prisioneros de guerra capturados por la FEB."
+          }
+        },
+        {
+          "id": "italy-campaign-end",
+          "motif": "signal",
+          "key": "italy-ceasefire",
+          "value": "Brazilian campaign in Italy ended with the ceasefire on May 2, 1945",
+          "sourceIds": [
+            "funag-feb"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O cessar-fogo",
+            "en": "The ceasefire",
+            "es": "El alto el fuego"
+          },
+          "copy": {
+            "pt": "A campanha brasileira na Itália terminou em 2 de maio de 1945, quando foi declarado o cessar-fogo naquele front.",
+            "en": "The Brazilian campaign in Italy ended on May 2, 1945, when the ceasefire was declared on that front.",
+            "es": "La campaña brasileña en Italia terminó el 2 de mayo de 1945, cuando se declaró el alto el fuego en ese frente."
+          }
+        },
+        {
+          "id": "combat-deaths",
+          "motif": "signal",
+          "key": "combat-deaths",
+          "value": "443 Brazilian personnel died in combat actions in Italy",
+          "sourceIds": [
+            "funag-feb"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O preço da campanha",
+            "en": "The campaign’s cost",
+            "es": "El costo de la campaña"
+          },
+          "copy": {
+            "pt": "O balanço citado pela FUNAG registra 443 brasileiros mortos em ações de combate e 1.577 feridos na campanha da Itália.",
+            "en": "The accounting cited by FUNAG records 443 Brazilians killed in combat and 1,577 wounded during the Italian campaign.",
+            "es": "El balance citado por FUNAG registra 443 brasileños muertos en combate y 1.577 heridos durante la campaña de Italia."
+          }
+        },
+        {
+          "id": "naval-escorts",
+          "motif": "sound",
+          "key": "naval-escorts",
+          "value": "Brazilian Navy escorted merchant convoys and patrolled against Axis forces in the Atlantic campaign",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A guerra no Atlântico",
+            "en": "The war in the Atlantic",
+            "es": "La guerra en el Atlántico"
+          },
+          "copy": {
+            "pt": "A Marinha escoltou comboios mercantes e patrulhou contra submarinos e navios do Eixo, em cooperação com unidades navais e aéreas dos Estados Unidos.",
+            "en": "The Navy escorted merchant convoys and patrolled against Axis submarines and warships, cooperating with US naval vessels and aircraft.",
+            "es": "La Marina escoltó convoyes mercantes y patrulló contra submarinos y buques del Eje, en cooperación con unidades navales y aéreas estadounidenses."
+          }
+        },
+        {
+          "id": "atlantic-economy",
+          "motif": "sound",
+          "key": "atlantic-trade",
+          "value": "Atlantic South protection helped maintain commodity flow to US industry and Brazil’s maritime imports",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Rotas de abastecimento",
+            "en": "Supply routes",
+            "es": "Rutas de abastecimiento"
+          },
+          "copy": {
+            "pt": "A proteção à navegação aliada no Atlântico Sul ajudou a manter o fluxo de commodities para a indústria norte-americana e o abastecimento brasileiro, dependente de rotas marítimas.",
+            "en": "Protection for Allied shipping in the South Atlantic helped sustain commodity flows to US industry and Brazil’s own supply, which depended on maritime routes.",
+            "es": "La protección del transporte aliado en el Atlántico Sur ayudó a sostener el flujo de materias primas hacia la industria estadounidense y el abastecimiento brasileño, dependiente de rutas marítimas."
+          }
+        },
+        {
+          "id": "air-force-formed",
+          "motif": "departure",
+          "key": "air-force-formed",
+          "value": "Brazilian Air Force established in 1941",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Uma nova Força Aérea",
+            "en": "A new air force",
+            "es": "Una nueva fuerza aérea"
+          },
+          "copy": {
+            "pt": "A Força Aérea Brasileira foi criada em 1941, durante a Segunda Guerra Mundial.",
+            "en": "The Brazilian Air Force was established in 1941, during the Second World War.",
+            "es": "La Fuerza Aérea Brasileña se creó en 1941, durante la Segunda Guerra Mundial."
+          }
+        },
+        {
+          "id": "maritime-air-patrol",
+          "motif": "departure",
+          "key": "air-patrol",
+          "value": "Brazilian Air Force began maritime patrol over Brazilian waters in 1942",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Patrulha sobre o mar",
+            "en": "Patrol over the sea",
+            "es": "Patrulla sobre el mar"
+          },
+          "copy": {
+            "pt": "Em 1942, a Força Aérea começou a participar da Patrulha Aérea Marítima nas águas brasileiras.",
+            "en": "In 1942, the Air Force began participating in maritime air patrol over Brazilian waters.",
+            "es": "En 1942, la Fuerza Aérea comenzó a participar en la patrulla aérea marítima sobre aguas brasileñas."
+          }
+        },
+        {
+          "id": "fighter-group",
+          "motif": "departure",
+          "key": "fighter-group-formed",
+          "value": "1st Fighter Group created in 1943",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O Grupo de Caça",
+            "en": "The Fighter Group",
+            "es": "El Grupo de Caza"
+          },
+          "copy": {
+            "pt": "O 1º Grupo de Aviação de Caça foi criado em 1943 e atuou na Itália a partir de 1944.",
+            "en": "The 1st Fighter Group was created in 1943 and operated in Italy from 1944.",
+            "es": "El 1.er Grupo de Aviación de Caza se creó en 1943 y operó en Italia desde 1944."
+          }
+        },
+        {
+          "id": "fighter-missions",
+          "motif": "departure",
+          "key": "fighter-missions",
+          "value": "1st Fighter Group completed more than 2,000 missions in Italy",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Mais de duas mil missões",
+            "en": "More than two thousand missions",
+            "es": "Más de dos mil misiones"
+          },
+          "copy": {
+            "pt": "Na Itália, o 1º Grupo de Caça integrou o 350º Grupo de Caça dos Estados Unidos e realizou mais de duas mil missões.",
+            "en": "In Italy, the 1st Fighter Group joined the US 350th Fighter Group and flew more than two thousand missions.",
+            "es": "En Italia, el 1.er Grupo de Caza se integró al 350.º Grupo de Caza estadounidense y realizó más de dos mil misiones."
+          }
+        },
+        {
+          "id": "axis-submarine",
+          "motif": "signal",
+          "key": "axis-submarine",
+          "value": "Brazilian Air Force aircraft sank an Axis submarine off Rio de Janeiro in 1943",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Um submarino no litoral",
+            "en": "A submarine off the coast",
+            "es": "Un submarino frente a la costa"
+          },
+          "copy": {
+            "pt": "Em 1943, uma aeronave da Força Aérea afundou um submarino do Eixo no litoral do Rio de Janeiro.",
+            "en": "In 1943, an Air Force aircraft sank an Axis submarine off the coast of Rio de Janeiro.",
+            "es": "En 1943, una aeronave de la Fuerza Aérea hundió un submarino del Eje frente a la costa de Río de Janeiro."
+          }
+        },
+        {
+          "id": "elo-artillery",
+          "motif": "earth",
+          "key": "elo-observation",
+          "value": "1st Liaison and Observation Squadron worked with artillery; Army observers corrected artillery fire from aircraft",
+          "sourceIds": [
+            "planalto-defesa"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Observar para acertar",
+            "en": "Observe to correct fire",
+            "es": "Observar para corregir el tiro"
+          },
+          "copy": {
+            "pt": "Na Itália, a 1ª Esquadrilha de Ligação e Observação apoiou a artilharia: pilotos da FAB voavam com observadores do Exército, que ajudavam a regular os tiros.",
+            "en": "In Italy, the 1st Liaison and Observation Squadron supported artillery: Air Force pilots flew with Army observers who helped adjust artillery fire.",
+            "es": "En Italia, la 1.ª Escuadrilla de Enlace y Observación apoyó a la artillería: pilotos de la Fuerza Aérea volaban con observadores del Ejército que ayudaban a corregir los disparos."
+          }
+        },
+        {
+          "id": "vargas-1945",
+          "motif": "signal",
+          "key": "vargas-deposed",
+          "value": "Vargas was deposed October 29, 1945, amid pressure for redemocratization",
+          "sourceIds": [
+            "fgv-vargas"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O pós-guerra no Brasil",
+            "en": "Brazil after the war",
+            "es": "Brasil después de la guerra"
+          },
+          "copy": {
+            "pt": "Com o fim do conflito, aumentou a pressão por redemocratização; Getúlio Vargas foi deposto em 29 de outubro de 1945.",
+            "en": "As the war ended, pressure for redemocratization grew; Getúlio Vargas was deposed on October 29, 1945.",
+            "es": "Al terminar el conflicto, aumentó la presión por la redemocratización; Getúlio Vargas fue depuesto el 29 de octubre de 1945."
+          }
+        }
+      ],
+      "supportingContext": [
+        {
+          "id": "state-and-democracy",
+          "title": "A contradição política do Estado Novo",
+          "copy": {
+            "pt": "A FGV CPDOC observa que, ao fim da guerra, a pressão pela redemocratização cresceu porque o Estado Novo não se conciliava com os princípios democráticos defendidos pelos Aliados.",
+            "en": "FGV CPDOC notes that pressure for redemocratization grew as the war ended because the Estado Novo was at odds with the democratic principles defended by the Allies.",
+            "es": "FGV CPDOC señala que, al terminar la guerra, aumentó la presión por la redemocratización porque el Estado Novo no concordaba con los principios democráticos defendidos por los Aliados."
+          },
+          "sourceIds": [
+            "fgv-vargas"
+          ]
+        },
+        {
+          "id": "atlantic-strategy",
+          "title": "Importância estratégica do Atlântico Sul",
+          "copy": {
+            "pt": "O histórico da Presidência relaciona a escolta e o patrulhamento no Atlântico à proteção das rotas mercantes e do abastecimento brasileiro, que dependia do transporte marítimo.",
+            "en": "The Presidency’s account connects South Atlantic escort and patrol duties to protecting merchant routes and Brazil’s supply, which depended on maritime transport.",
+            "es": "El registro de la Presidencia relaciona las escoltas y patrullas en el Atlántico Sur con la protección de las rutas mercantes y del abastecimiento brasileño, dependiente del transporte marítimo."
+          },
+          "sourceIds": [
+            "planalto-defesa"
+          ]
+        },
+        {
+          "id": "feb-coalition-structure",
+          "title": "Organização e integração da FEB",
+          "copy": {
+            "pt": "A FGV descreve a FEB como uma divisão de infantaria expedicionária com unidades de combate e apoio; o histórico oficial registra sua integração ao Quinto Exército dos Estados Unidos na campanha italiana.",
+            "en": "FGV describes the FEB as an expeditionary infantry division with combat and support units; the official history records its integration into the US Fifth Army in Italy.",
+            "es": "FGV describe a la FEB como una división de infantería expedicionaria con unidades de combate y apoyo; el registro oficial indica su integración al Quinto Ejército estadounidense en Italia."
+          },
+          "sourceIds": [
+            "fgv-atlas",
+            "planalto-defesa"
+          ]
+        }
+      ],
+      "coverageAreas": [
+        {
+          "id": "diplomacy",
+          "title": "Neutralidade, alianças e decisão de entrar na guerra",
+          "factIds": [
+            "neutrality-until-1941",
+            "bases-and-steel",
+            "war-declaration",
+            "feb-created"
+          ]
+        },
+        {
+          "id": "merchant-attacks",
+          "title": "Ataques a navios mercantes e pressão pública",
+          "factIds": [
+            "august-cabotage"
+          ]
+        },
+        {
+          "id": "atlantic-campaign",
+          "title": "Marinha, escoltas e rotas do Atlântico Sul",
+          "factIds": [
+            "naval-escorts",
+            "atlantic-economy"
+          ]
+        },
+        {
+          "id": "expeditionary-force",
+          "title": "Organização, envio e campanha da FEB na Itália",
+          "factIds": [
+            "feb-size",
+            "feb-first-arrival",
+            "feb-us-fifth",
+            "training-us",
+            "monte-castello",
+            "abetaia-seventeen",
+            "feb-prisoners",
+            "italy-campaign-end"
+          ]
+        },
+        {
+          "id": "air-force",
+          "title": "Patrulha marítima e aviação brasileira",
+          "factIds": [
+            "air-force-formed",
+            "maritime-air-patrol",
+            "fighter-group",
+            "fighter-missions",
+            "axis-submarine",
+            "elo-artillery"
+          ]
+        },
+        {
+          "id": "human-cost",
+          "title": "Perdas humanas e consequências do combate",
+          "factIds": [
+            "combat-deaths"
+          ]
+        },
+        {
+          "id": "postwar",
+          "title": "Contradições internas e redemocratização no pós-guerra",
+          "factIds": [
+            "vargas-1945"
+          ]
+        }
+      ],
+      "conflictDecisions": [
+        {
+          "key": "merchant-attack-deaths",
+          "severity": "minor",
+          "nature": "numerical-discrepancy",
+          "strategy": "supported-approximation",
+          "rationale": "A fonte da Presidência informa 982 mortos em ataques a navios mercantes entre março de 1941 e outubro de 1943. A tabela da FUNAG enumera 34 afundamentos entre 1941 e 1943 e soma 976 mortos ou desaparecidos. Os períodos se sobrepõem, mas os rótulos não são idênticos: o primeiro texto contabiliza falecidos em ataques; a tabela soma mortos ou desaparecidos em navios afundados. As fontes consultadas não demonstram que população, período exato e método de contagem sejam iguais. O Livro Branco de Defesa reproduz a cifra de 982, mas não apresenta uma lista independente para reconciliar os seis registros. Excluem-se ambos os valores exatos do roteiro, sem calcular média. A formulação aproximada ‘perto de mil pessoas’ evita escolher um total e preserva a atribuição e a diferença de definição.",
+          "excludedFactIds": [
+            "attacks-toll",
+            "funag-attacks-toll"
+          ],
+          "approvedClaim": {
+            "id": "merchant-attack-nearly-thousand",
+            "motif": "signal",
+            "key": "merchant-attack-deaths-approx",
+            "value": "near one thousand human losses in attacks on Brazilian merchant shipping",
+            "sourceIds": [
+              "planalto-defesa",
+              "funag-feb",
+              "defense-white-paper"
+            ],
+            "heading": {
+              "pt": "Perdas perto de mil",
+              "en": "Losses near one thousand",
+              "es": "Pérdidas cercanas a mil"
+            },
+            "copy": {
+              "pt": "Os registros consultados situam as perdas humanas nos ataques a navios mercantes brasileiros perto de mil pessoas. As fontes não usam exatamente a mesma definição, por isso o roteiro não fixa um total único.",
+              "en": "The records consulted place human losses in attacks on Brazilian merchant ships near one thousand people. The sources do not use precisely the same definition, so the script does not state one exact total.",
+              "es": "Los registros consultados sitúan las pérdidas humanas en ataques a buques mercantes brasileños cerca de mil personas. Las fuentes no emplean exactamente la misma definición, por lo que el guion no fija una cifra única."
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

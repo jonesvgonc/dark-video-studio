@@ -7,5 +7,14 @@ build
 # Ignore the output video from Git but not videos you import into src/.
 out
 .studio
-projects
 public
+
+# Versioned research catalogs and example briefs live in projects/.
+# Keep personal production inputs and exports outside the repository.
+projects/private/
+projects/local/
+projects/**/*.mp4
+projects/**/*.mp3
+projects/**/*.wav
+projects/**/*.sqlite*
+projects/**/*.env
