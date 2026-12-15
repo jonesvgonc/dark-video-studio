@@ -8,6 +8,7 @@ build
 out
 .studio
 public
+AudioAndImage
 
 # Versioned research catalogs and example briefs live in projects/.
 # Keep personal production inputs and exports outside the repository.
