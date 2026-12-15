@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "catalogs": [
+    { "id": "research-catalog", "file": "research-catalog.json", "status": "approved" },
+    { "id": "heroes-comics", "file": "heroes-comics.json", "status": "approved" },
+    { "id": "football-clubs", "file": "football-clubs.json", "status": "approved" },
+    { "id": "modern-wars", "file": "modern-wars.json", "status": "approved" },
+    { "id": "space-science", "file": "space-science.json", "status": "approved" },
+    { "id": "brazil-wwii-catalog", "file": "brazil-wwii-catalog.json", "status": "approved" },
+    { "id": "vietnam-war-catalog", "file": "vietnam-war-catalog.json", "status": "approved" }
+  ]
+}

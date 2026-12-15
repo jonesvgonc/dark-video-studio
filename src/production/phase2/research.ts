@@ -1,12 +1,14 @@
 import { z } from "zod";
 import { motifs, type Motif } from "../../model.ts";
 import { generateArtDirectedConcept } from "./visual-intelligence.ts";
-import { readJson } from "../io.ts";
+import { fingerprint, readJson, writeJson, workspace } from "../io.ts";
 import { candidateSchema, createSearch, type Candidate, type Llm, type WebSearch } from "./adapters.ts";
 import { createConfiguredLlm } from "./gemini-llm.ts";
 import { defaultGeminiRoutes } from "./llm-routing.ts";
 import { safeId, type Config } from "./config.ts";
 import { AwaitingApproval } from "./runner.ts";
+import { catalogDraftSchema, discoverResearchCatalogTopics, namespaceCatalogTopic } from "./research-catalogs.ts";
+import { join } from "node:path";
 
 const text = z.string().trim().min(1);
 const localized = z.strictObject({ pt: text, en: text, es: text });
@@ -51,6 +53,10 @@ export type ResearchAssessment = {
 };
 export type Research = {
   topic: string;
+  matchedCatalogs?: string[];
+  searchAttempted?: boolean;
+  searchProvider?: "searxng" | "brave";
+  catalogDraftPath?: string;
   sources: z.infer<typeof reference>[];
   verified: Fact[];
   narrativeFacts: (Fact | ApprovedClaim)[];
@@ -70,19 +76,18 @@ const tokens = (value: string) => " " + value.toLocaleLowerCase().normalize("NFD
   .replace(/[^a-z0-9]+/g, " ").trim() + " ";
 
 export async function investigate(config: Config, signal: AbortSignal, searchOverride?: WebSearch): Promise<Research> {
-  const catalog = catalogSchema.parse(readJson(config.catalog));
-  const topic = tokens(config.topic);
-  const matching = catalog.topics.filter(({ aliases }) => aliases.some((alias) => topic.includes(tokens(alias))));
-  const sources = matching.flatMap((entry) => entry.sources);
+  const catalogMatches = discoverResearchCatalogTopics(config.topic, config.catalog);
+  const localMatching = catalogMatches.map((entry) => catalogSchema.shape.topics.element.parse(namespaceCatalogTopic(entry)));
+  const sources = localMatching.flatMap((entry) => entry.sources);
   const sourceIds = new Set(sources.map(({ id }) => id));
   if (sourceIds.size !== sources.length || new Set(sources.map(({ url }) => url)).size !== sources.length) {
     throw new Error("Research catalog contains duplicate source IDs or URLs");
   }
-  const facts = matching.flatMap((entry) => entry.facts);
+  const facts = localMatching.flatMap((entry) => entry.facts);
   if (new Set(facts.map(({ id }) => id)).size !== facts.length) throw new Error("Research catalog contains duplicate facts");
-  const context = matching.flatMap((entry) => entry.supportingContext);
-  const coverageAreas = matching.flatMap((entry) => entry.coverageAreas);
-  const decisions = matching.flatMap((entry) => entry.conflictDecisions);
+  const context = localMatching.flatMap((entry) => entry.supportingContext);
+  const coverageAreas = localMatching.flatMap((entry) => entry.coverageAreas);
+  const decisions = localMatching.flatMap((entry) => entry.conflictDecisions);
   for (const decision of decisions) {
     if (decision.approvedClaim?.sourceIds.some((id) => !sourceIds.has(id))) throw new Error("Unknown resolution source for " + decision.key);
     if (decision.excludedFactIds.some((id) => !facts.some((item) => item.id === id))) throw new Error("Unknown excluded fact for " + decision.key);
@@ -110,12 +115,71 @@ export async function investigate(config: Config, signal: AbortSignal, searchOve
         ? "resolved" : "unresolved", excludedFactIds: decision?.excludedFactIds ?? [], approvedClaim: decision?.approvedClaim}];
   });
   const blocked = new Set(conflicts.flatMap(({factIds, excludedFactIds}) => [...factIds, ...excludedFactIds]));
-  const adapter = searchOverride ?? (config.providers.search === "catalog" ? undefined :
-    createSearch(config.providers.search, fetch, process.env, {
+  const configuredSearch = config.providers.search === "catalog" ? config.providers.researchSearchFallback : config.providers.search;
+  const shouldSearch = Boolean(searchOverride) || (localMatching.length === 0 || !facts.some(({status}) => status === "verified"));
+  const adapter = searchOverride ?? (configuredSearch === "disabled" || !shouldSearch ? undefined :
+    createSearch(configuredSearch, fetch, process.env, {
       baseUrl: config.providers.searchUrl, language: config.language,
     }));
-  const discovered = adapter ? await adapter.search(config.topic, signal) : [];
-  const candidates = z.array(candidateSchema).parse(discovered);
+  let searchWarning: string | undefined;
+  let discovered: Candidate[] = [];
+  if (adapter) {
+    try { discovered = await adapter.search(config.topic, signal); }
+    catch (error) {
+      signal.throwIfAborted();
+      searchWarning = "Catalog-first fallback search was unavailable: " + (error instanceof Error ? error.message : String(error));
+    }
+  }
+  const seenCandidateUrls = new Set<string>();
+  const candidates = z.array(candidateSchema).parse(discovered).filter(({url})=>{
+    if(seenCandidateUrls.has(url))return false;seenCandidateUrls.add(url);return true;
+  });
+  let catalogDraftPath: string | undefined;
+  if ((!localMatching.length || !facts.some(({status})=>status==="verified")) && candidates.length) {
+    const sourceRows = [...new Map(candidates.map((candidate)=>[`web-source-${fingerprint(candidate.url).slice(0,12)}`,
+      {id:`web-source-${fingerprint(candidate.url).slice(0,12)}`,title:candidate.title,
+        publisher:new URL(candidate.url).hostname.replace(/^www\./u,""),url:candidate.url,accessedOn:candidate.accessedOn,
+        excerpt:candidate.excerpt}])).values()];
+    const sourceIds = [...new Set(sourceRows.map(({id})=>id))];
+    const llm = createConfiguredLlm(config);
+    let proposedFacts: Omit<Fact,"status">[] = [];
+    const draftWarnings = ["External search results are unverified candidate sources. Review every URL and claim before approval."];
+    if (llm && sourceRows.length) {
+      const proposalSchema = z.strictObject({aliases:z.array(text).min(1).max(12),facts:z.array(z.strictObject({
+        id:safeId,motif:z.enum(motifs),key:safeId,value:text,sourceIds:z.array(z.enum(sourceIds as [string,...string[]])).min(1),
+        heading:localized,copy:localized,
+      })).max(40)});
+      try {
+        const sourceIdByUrl=new Map(sourceRows.map(({id,url})=>[url,id]));
+        const proposal = await llm.generate(JSON.stringify({task:"Propose candidate historical/factual claims for a human-reviewed research catalog. Only state claims directly supported by the supplied excerpts. Each fact must cite one or more supplied source IDs. If evidence is thin, return fewer facts or none. Do not invent URLs, sources, dates or facts.",
+          topic:config.topic,language:config.language,sources:candidates.map((candidate)=>({id:sourceIdByUrl.get(candidate.url),title:candidate.title,url:candidate.url,excerpt:candidate.excerpt}))}),signal,
+          z.toJSONSchema(proposalSchema),{task:"researchSynthesis",temperature:0.1,maxOutputTokens:config.providers.maxOutputTokens,
+            systemInstruction:"Create a research-catalog proposal only. Every claim is unverified until a human checks the linked source. Use the supplied IDs and source excerpts only; do not make up citations."});
+        const parsed=proposalSchema.parse(proposal.output);
+        proposedFacts=parsed.facts.map((item,index)=>({...item,
+          id:`candidate-fact-${fingerprint({topic:config.topic,index,id:item.id,value:item.value}).slice(0,16)}`,
+          sourceIds:[...new Set(item.sourceIds)]}));
+        const draftId=`research-${fingerprint(config.id).slice(0,8)}-${fingerprint({topic:config.topic,sources:sourceRows.map(({url})=>url)}).slice(0,10)}`;
+        const draft=catalogDraftSchema.parse({version:1,id:draftId,projectId:config.id,topic:config.topic,language:config.language,
+          status:"pending-review",createdAt:new Date().toISOString(),aliases:[config.topic,...parsed.aliases],sources:sourceRows,
+          facts:proposedFacts,warnings:draftWarnings,provider:llm.provider??"configured-llm"});
+        catalogDraftPath=join(workspace,"out",config.id,"phase2","research-catalog-draft.json");writeJson(catalogDraftPath,draft);
+      } catch (error) {
+        draftWarnings.push("Claim proposal failed validation: "+(error instanceof Error?error.message:String(error)));
+      } finally { llm.close?.(); }
+    }
+    if (!catalogDraftPath) {
+      const draftId=`research-${fingerprint(config.id).slice(0,8)}-${fingerprint({topic:config.topic,sources:sourceRows.map(({url})=>url)}).slice(0,10)}`;
+      const draft=catalogDraftSchema.parse({version:1,id:draftId,projectId:config.id,topic:config.topic,language:config.language,
+        status:"pending-review",createdAt:new Date().toISOString(),aliases:[config.topic],sources:sourceRows,
+        facts:proposedFacts,warnings:draftWarnings,provider:config.providers.llm});
+      catalogDraftPath=join(workspace,"out",config.id,"phase2","research-catalog-draft.json");writeJson(catalogDraftPath,draft);
+    }
+  } else if (!localMatching.length && adapter && !candidates.length && !searchWarning) {
+    searchWarning = "No approved catalog matched this topic and the configured fallback search returned no usable source candidates.";
+  } else if (!localMatching.length && configuredSearch === "disabled") {
+    searchWarning = "No approved catalog matched this topic and external fallback search is disabled for this project.";
+  }
   const known = new Set(sources.map(({ url }) => url));
   const verified = facts.filter(({status}) => status === "verified");
   const approvedDisputedClaims = conflicts.flatMap(({approvedClaim, status}) => status === "resolved" && approvedClaim ? [approvedClaim] : []);
@@ -139,6 +203,8 @@ export async function investigate(config: Config, signal: AbortSignal, searchOve
   const motifCoverage = new Set(usable.map(({motif}) => motif)).size;
   const warnings = conflicts.filter(({status}) => status === "unresolved").map(({key, severity, nature}) =>
     `${severity} ${nature} for ${key}; disputed claims are excluded from the script`);
+  if(searchWarning)warnings.push(searchWarning);
+  if(catalogDraftPath)warnings.push(`Local catalog evidence was absent or insufficient. Candidate sources and unverified claims were saved for human review at ${catalogDraftPath}.`);
   warnings.push(...conflicts.filter(({status}) => status === "resolved").map(({key, rationale}) =>
     `${key} uses its recorded resolution: ${rationale ?? "see research decision"}`));
   const ratingsFor = (strong: boolean, adequate: boolean): "strong" | "adequate" | "limited" => strong ? "strong" : adequate ? "adequate" : "limited";
@@ -183,7 +249,12 @@ export async function investigate(config: Config, signal: AbortSignal, searchOve
   const decisionRecords = conflicts.filter(({strategy, rationale}) => strategy || rationale).map(({key, strategy, rationale, approvedClaim, excludedFactIds}) =>
     ({key, strategy, rationale: rationale ?? "", approvedClaimId: approvedClaim?.id, excludedFactIds}));
   return {
-    topic: config.topic, sources, verified,
+    topic: config.topic,
+    matchedCatalogs:[...new Set(catalogMatches.map(({catalogId})=>catalogId))],
+    searchAttempted:Boolean(adapter),
+    ...(adapter&&configuredSearch!=="disabled"?{searchProvider:configuredSearch}:{}),
+    ...(catalogDraftPath?{catalogDraftPath}:{}),
+    sources, verified,
     speculation: facts.filter(({ status }) => status === "speculation"),
     supportingContext: context, coverageAreas, approvedDisputedClaims, excludedClaims,
     narrativeFacts: usable, decisions: decisionRecords, warnings, assessment,

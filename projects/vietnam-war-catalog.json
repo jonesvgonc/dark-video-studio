@@ -1,0 +1,915 @@
+{
+  "topics": [
+    {
+      "aliases": [
+        "Guerra do Vietnã",
+        "história da Guerra do Vietnã",
+        "historia da guerra do Vietna",
+        "inicio da guerra no Vietnã",
+        "The Vietnam War",
+        "Vietnam War"
+      ],
+      "sources": [
+        {
+          "id": "s1",
+          "title": "U.S. Involvement in the Vietnam War: the Gulf of Tonkin and Escalation, 1964",
+          "publisher": "U.S. Department of State, Office of the Historian",
+          "url": "https://history.state.gov/milestones/1961-1968/gulf-of-tonkin",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s2",
+          "title": "Vietnam: Diplomatic Relations and the North-South Division of Vietnam, 1955",
+          "publisher": "U.S. Department of State, Office of the Historian",
+          "url": "https://history.state.gov/countries/vietnam/diplomatic_relations",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s3",
+          "title": "Vietnam War Campaigns",
+          "publisher": "U.S. Army Center of Military History",
+          "url": "https://history.army.mil/Research/Reference-Topics/Army-Campaigns/Brief-Summaries/Vietnam/",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s4",
+          "title": "The Development and Training of the South Vietnamese Army, 1950-1972",
+          "publisher": "U.S. Army Center of Military History",
+          "url": "https://history.army.mil/portals/143/Images/Publications/catalog/90-10-1.pdf",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s5",
+          "title": "Ending the Vietnam War, 1969-1973",
+          "publisher": "U.S. Department of State, Office of the Historian",
+          "url": "https://history.state.gov/milestones/1969-1976/ending-vietnam",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s6",
+          "title": "Vietnam War",
+          "publisher": "U.S. National Archives",
+          "url": "https://www.archives.gov/research/vietnam-war",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s7",
+          "title": "Gulf of Tonkin Historical Releases",
+          "publisher": "U.S. National Security Agency",
+          "url": "https://www.nsa.gov/Helpful-Links/NSA-FOIA/Declassification-Transparency-Initiatives/Historical-Releases/Gulf-of-Tonkin/",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s8",
+          "title": "Agreement on Ending the War and Restoring Peace in Viet-Nam",
+          "publisher": "United Nations Peacemaker",
+          "url": "https://peacemaker.un.org/sites/default/files/document/files/2024/05/agreement20on20ending20the20war20and20restoring20peace20in20vietnam.pdf",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s9",
+          "title": "Paris Peace Accords primary document record",
+          "publisher": "U.S. Department of State, Office of the Historian / FRUS",
+          "url": "https://history.state.gov/historicaldocuments/frus1969-76v42/d71",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s10",
+          "title": "Episode 11: Paris Peace Accords",
+          "publisher": "U.S. National Archives Museum",
+          "url": "https://visit.archives.gov/whats-on/explore-exhibits/episode-11-paris-peace-accords",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s11",
+          "title": "Episode 12: Fall of Saigon",
+          "publisher": "U.S. National Archives Museum",
+          "url": "https://visit.archives.gov/whats-on/explore-exhibits/episode-12-fall-saigon",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s12",
+          "title": "This Month in History: The Fall of Saigon – April 30, 1975",
+          "publisher": "Smithsonian Asian Pacific American Center",
+          "url": "https://apa.si.edu/now/the-fall-of-saigon/",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s13",
+          "title": "VietNam Moratorium",
+          "publisher": "Smithsonian National Museum of American History",
+          "url": "https://www.si.edu/object/vietnam-moratorium%3Anmah_529572",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s14",
+          "title": "Polarization in the 1960s",
+          "publisher": "Library of Congress",
+          "url": "https://wwws.loc.gov/exhibits/hope-for-america/polarization-in-the-1960s.html",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s15",
+          "title": "Vietnam War's Legacy: Agent Orange Victims",
+          "publisher": "Associated Press",
+          "url": "https://apnews.com/article/0829caefe48cc11fb88ab27982da922b",
+          "accessedOn": "2026-12-13",
+          "reliability": "medium"
+        },
+        {
+          "id": "s16",
+          "title": "The Fall of Saigon: Aftermath",
+          "publisher": "Vietnam Center and Sam Johnson Vietnam Archive, Texas Tech University",
+          "url": "https://www.vietnam.ttu.edu/exhibits/saigon/Aftermath.php",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s17",
+          "title": "Gulf of Tonkin public release records",
+          "publisher": "Naval History and Heritage Command",
+          "url": "https://www.history.navy.mil/browse-by-topic/wars-conflicts-and-operations/vietnam-war/documents.html",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s18",
+          "title": "Dien Bien Phu & the Fall of French Indochina, 1954",
+          "publisher": "U.S. Department of State, Office of the Historian",
+          "url": "https://history.state.gov/milestones/1953-1960/dien-bien-phu",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s19",
+          "title": "South Vietnam: Political Developments and the Situation in 1967 (FRUS 1964–1968, Volume IV, Document 343)",
+          "publisher": "U.S. Department of State, Office of the Historian",
+          "url": "https://history.state.gov/historicaldocuments/frus1964-68v04/d343",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s20",
+          "title": "Remembering Vietnam: 12 Critical Episodes in the Vietnam War — Quick Reference Guide",
+          "publisher": "U.S. National Archives",
+          "url": "https://www.archives.gov/files/press/press-kits/Remembering%20Vietnam%20Exhibit%20Guide.pdf",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s24",
+          "title": "The UCI Libraries My Viet Nam Story Oral History Project",
+          "publisher": "University of California, Irvine Libraries",
+          "url": "https://www.myvietnamstory.org/",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        },
+        {
+          "id": "s25",
+          "title": "Vietnamese American Oral History Project Finding Aid",
+          "publisher": "California State University, Fullerton, Center for Oral and Public History",
+          "url": "https://coph.fullerton.edu/collections/Vietnamese%20American%20Finding%20Aid_.pdf",
+          "accessedOn": "2026-12-13",
+          "reliability": "high"
+        }
+      ],
+      "facts": [
+        {
+          "id": "f01",
+          "motif": "departure",
+          "key": "f01",
+          "value": "1954",
+          "sourceIds": [
+            "s1"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O domínio colonial francês na Indochina antecedeu a Primeira Guerra da Indochina",
+            "en": "French colonial rule in Indochina preceded the First Indochina War; the Viet Minh defeated French forces at Dien Bien Phu in 1954, helping bring that war to a close.",
+            "es": "French colonial rule in Indochina preceded the First Indochina War; the Viet Minh defeated French forces at Dien Bien Phu in 1954, helping bring that war to a close."
+          },
+          "copy": {
+            "pt": "O domínio colonial francês na Indochina antecedeu a Primeira Guerra da Indochina. Em 1954, o Viet Minh derrotou forças francesas em Dien Bien Phu, contribuindo para o fim daquele conflito.",
+            "en": "French colonial rule in Indochina preceded the First Indochina War; the Viet Minh defeated French forces at Dien Bien Phu in 1954, helping bring that war to a close.",
+            "es": "French colonial rule in Indochina preceded the First Indochina War; the Viet Minh defeated French forces at Dien Bien Phu in 1954, helping bring that war to a close."
+          }
+        },
+        {
+          "id": "f02",
+          "motif": "signal",
+          "key": "f02",
+          "value": "1954",
+          "sourceIds": [
+            "s1",
+            "s2"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O acordo de Genebra de 1954 criou uma linha militar provisória perto do paralelo 17 e previa el",
+            "en": "The 1954 Geneva settlement created a provisional military demarcation near the 17th parallel and contemplated elections intended to reunify Vietnam.",
+            "es": "The 1954 Geneva settlement created a provisional military demarcation near the 17th parallel and contemplated elections intended to reunify Vietnam."
+          },
+          "copy": {
+            "pt": "O acordo de Genebra de 1954 criou uma linha militar provisória perto do paralelo 17 e previa eleições destinadas a reunificar o Vietnã.",
+            "en": "The 1954 Geneva settlement created a provisional military demarcation near the 17th parallel and contemplated elections intended to reunify Vietnam.",
+            "es": "The 1954 Geneva settlement created a provisional military demarcation near the 17th parallel and contemplated elections intended to reunify Vietnam."
+          }
+        },
+        {
+          "id": "f03",
+          "motif": "record",
+          "key": "f03",
+          "value": "1954 onward",
+          "sourceIds": [
+            "s2"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Os Estados Unidos não assinaram os Acordos de Genebra e não reconheceram o governo do Vietnã do",
+            "en": "The United States was not a signatory to the Geneva Accords and did not recognize the government in North Vietnam.",
+            "es": "The United States was not a signatory to the Geneva Accords and did not recognize the government in North Vietnam."
+          },
+          "copy": {
+            "pt": "Os Estados Unidos não assinaram os Acordos de Genebra e não reconheceram o governo do Vietnã do Norte.",
+            "en": "The United States was not a signatory to the Geneva Accords and did not recognize the government in North Vietnam.",
+            "es": "The United States was not a signatory to the Geneva Accords and did not recognize the government in North Vietnam."
+          }
+        },
+        {
+          "id": "f04",
+          "motif": "earth",
+          "key": "f04",
+          "value": "1950s-1970s",
+          "sourceIds": [
+            "s1",
+            "s2",
+            "s6"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A divisão do Vietnã ocorreu no contexto mais amplo da Guerra Fria, enquanto atores vietnamitas ",
+            "en": "Vietnam's division sat within a wider Cold War setting, while Vietnamese political actors pursued their own nationalist, revolutionary, state-building and security aims.",
+            "es": "Vietnam's division sat within a wider Cold War setting, while Vietnamese political actors pursued their own nationalist, revolutionary, state-building and security aims."
+          },
+          "copy": {
+            "pt": "A divisão do Vietnã ocorreu no contexto mais amplo da Guerra Fria, enquanto atores vietnamitas perseguiam objetivos próprios de nacionalismo, revolução, construção estatal e segurança.",
+            "en": "Vietnam's division sat within a wider Cold War setting, while Vietnamese political actors pursued their own nationalist, revolutionary, state-building and security aims.",
+            "es": "Vietnam's division sat within a wider Cold War setting, while Vietnamese political actors pursued their own nationalist, revolutionary, state-building and security aims."
+          }
+        },
+        {
+          "id": "f05",
+          "motif": "signal",
+          "key": "f05",
+          "value": "1960s",
+          "sourceIds": [
+            "s1",
+            "s3",
+            "s6"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Durante os anos 1960, o envolvimento dos Estados Unidos passou de apoio e assessoria para um co",
+            "en": "U.S. involvement expanded from support and advisory activity toward a much larger military commitment during the 1960s.",
+            "es": "U.S. involvement expanded from support and advisory activity toward a much larger military commitment during the 1960s."
+          },
+          "copy": {
+            "pt": "Durante os anos 1960, o envolvimento dos Estados Unidos passou de apoio e assessoria para um compromisso militar muito maior.",
+            "en": "U.S. involvement expanded from support and advisory activity toward a much larger military commitment during the 1960s.",
+            "es": "U.S. involvement expanded from support and advisory activity toward a much larger military commitment during the 1960s."
+          }
+        },
+        {
+          "id": "f06",
+          "motif": "signal",
+          "key": "f06",
+          "value": "August 1964",
+          "sourceIds": [
+            "s1",
+            "s7",
+            "s17"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "No início de agosto de 1964, destróieres dos Estados Unidos relataram ataques no golfo de Tonki",
+            "en": "In early August 1964, U.S. destroyers reported attacks in the Gulf of Tonkin; the interpretation and reporting of the second incident became controversial after later archival review.",
+            "es": "In early August 1964, U.S. destroyers reported attacks in the Gulf of Tonkin; the interpretation and reporting of the second incident became controversial after later archival review."
+          },
+          "copy": {
+            "pt": "No início de agosto de 1964, destróieres dos Estados Unidos relataram ataques no golfo de Tonkin. Documentos posteriores tornaram controversos o relato e a interpretação do segundo incidente.",
+            "en": "In early August 1964, U.S. destroyers reported attacks in the Gulf of Tonkin; the interpretation and reporting of the second incident became controversial after later archival review.",
+            "es": "In early August 1964, U.S. destroyers reported attacks in the Gulf of Tonkin; the interpretation and reporting of the second incident became controversial after later archival review."
+          }
+        },
+        {
+          "id": "f07",
+          "motif": "record",
+          "key": "f07",
+          "value": "August 7, 1964",
+          "sourceIds": [
+            "s1"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Em 7 de agosto de 1964, o Congresso dos Estados Unidos aprovou a Resolução do Golfo de Tonkin, ",
+            "en": "Congress passed the Gulf of Tonkin Resolution on August 7, 1964, giving President Lyndon Johnson broad authority to take measures related to the conflict.",
+            "es": "Congress passed the Gulf of Tonkin Resolution on August 7, 1964, giving President Lyndon Johnson broad authority to take measures related to the conflict."
+          },
+          "copy": {
+            "pt": "Em 7 de agosto de 1964, o Congresso dos Estados Unidos aprovou a Resolução do Golfo de Tonkin, que concedeu ao presidente Lyndon Johnson ampla autorização para agir em relação ao conflito.",
+            "en": "Congress passed the Gulf of Tonkin Resolution on August 7, 1964, giving President Lyndon Johnson broad authority to take measures related to the conflict.",
+            "es": "Congress passed the Gulf of Tonkin Resolution on August 7, 1964, giving President Lyndon Johnson broad authority to take measures related to the conflict."
+          }
+        },
+        {
+          "id": "f08",
+          "motif": "earth",
+          "key": "f08",
+          "value": "1965",
+          "sourceIds": [
+            "s3",
+            "s4",
+            "s6",
+            "s14"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Os Estados Unidos ampliaram as operações aéreas e enviaram tropas de combate terrestre em 1965",
+            "en": "The United States escalated air operations and introduced U.S. ground combat forces in 1965, while South Vietnamese forces remained central participants in the conflict.",
+            "es": "The United States escalated air operations and introduced U.S. ground combat forces in 1965, while South Vietnamese forces remained central participants in the conflict."
+          },
+          "copy": {
+            "pt": "Os Estados Unidos ampliaram as operações aéreas e enviaram tropas de combate terrestre em 1965. As forças sul-vietnamitas continuaram sendo participantes centrais do conflito.",
+            "en": "The United States escalated air operations and introduced U.S. ground combat forces in 1965, while South Vietnamese forces remained central participants in the conflict.",
+            "es": "The United States escalated air operations and introduced U.S. ground combat forces in 1965, while South Vietnamese forces remained central participants in the conflict."
+          }
+        },
+        {
+          "id": "f09",
+          "motif": "earth",
+          "key": "f09",
+          "value": "1950s-1970s and aftermath",
+          "sourceIds": [
+            "s6",
+            "s11",
+            "s12",
+            "s16"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Combates, deslocamentos e ruptura da vida cotidiana afetaram civis",
+            "en": "The conflict affected civilians through combat, displacement, and the disruption of ordinary life; military records and government perspectives alone do not capture those experiences.",
+            "es": "The conflict affected civilians through combat, displacement, and the disruption of ordinary life; military records and government perspectives alone do not capture those experiences."
+          },
+          "copy": {
+            "pt": "Combates, deslocamentos e ruptura da vida cotidiana afetaram civis. Registros militares e perspectivas governamentais, sozinhos, não retratam essas experiências.",
+            "en": "The conflict affected civilians through combat, displacement, and the disruption of ordinary life; military records and government perspectives alone do not capture those experiences.",
+            "es": "The conflict affected civilians through combat, displacement, and the disruption of ordinary life; military records and government perspectives alone do not capture those experiences."
+          }
+        },
+        {
+          "id": "f10",
+          "motif": "sound",
+          "key": "f10",
+          "value": "January 30-31, 1968",
+          "sourceIds": [
+            "s3"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A Ofensiva do Tet começou em 30 e 31 de janeiro de 1968, com ataques coordenados por todo o Vie",
+            "en": "The Tet Offensive began on January 30-31, 1968, with coordinated attacks across South Vietnam during the Lunar New Year period.",
+            "es": "The Tet Offensive began on January 30-31, 1968, with coordinated attacks across South Vietnam during the Lunar New Year period."
+          },
+          "copy": {
+            "pt": "A Ofensiva do Tet começou em 30 e 31 de janeiro de 1968, com ataques coordenados por todo o Vietnã do Sul durante o período do Ano-Novo Lunar.",
+            "en": "The Tet Offensive began on January 30-31, 1968, with coordinated attacks across South Vietnam during the Lunar New Year period.",
+            "es": "The Tet Offensive began on January 30-31, 1968, with coordinated attacks across South Vietnam during the Lunar New Year period."
+          }
+        },
+        {
+          "id": "f11",
+          "motif": "signal",
+          "key": "f11",
+          "value": "1968",
+          "sourceIds": [
+            "s3",
+            "s4",
+            "s14"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A ofensiva causou grandes perdas entre as forças atacantes e não produziu o levante amplo esper",
+            "en": "Tet inflicted heavy losses on attacking forces and did not produce the broad uprising anticipated by Hanoi, yet it sharply challenged optimistic public assessments in the United States.",
+            "es": "Tet inflicted heavy losses on attacking forces and did not produce the broad uprising anticipated by Hanoi, yet it sharply challenged optimistic public assessments in the United States."
+          },
+          "copy": {
+            "pt": "A ofensiva causou grandes perdas entre as forças atacantes e não produziu o levante amplo esperado por Hanói. Ainda assim, abalou avaliações públicas otimistas nos Estados Unidos.",
+            "en": "Tet inflicted heavy losses on attacking forces and did not produce the broad uprising anticipated by Hanoi, yet it sharply challenged optimistic public assessments in the United States.",
+            "es": "Tet inflicted heavy losses on attacking forces and did not produce the broad uprising anticipated by Hanoi, yet it sharply challenged optimistic public assessments in the United States."
+          }
+        },
+        {
+          "id": "f12",
+          "motif": "sound",
+          "key": "f12",
+          "value": "1960s-1969",
+          "sourceIds": [
+            "s13",
+            "s14"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A oposição à guerra cresceu nos Estados Unidos durante a escalada e assumiu várias formas, entr",
+            "en": "Opposition to the war grew in the United States during escalation and took multiple forms, including public marches, campus activism, cultural dissent and organized moratorium events.",
+            "es": "Opposition to the war grew in the United States during escalation and took multiple forms, including public marches, campus activism, cultural dissent and organized moratorium events."
+          },
+          "copy": {
+            "pt": "A oposição à guerra cresceu nos Estados Unidos durante a escalada e assumiu várias formas, entre elas marchas, ativismo universitário, dissenso cultural e atos organizados.",
+            "en": "Opposition to the war grew in the United States during escalation and took multiple forms, including public marches, campus activism, cultural dissent and organized moratorium events.",
+            "es": "Opposition to the war grew in the United States during escalation and took multiple forms, including public marches, campus activism, cultural dissent and organized moratorium events."
+          }
+        },
+        {
+          "id": "f13",
+          "motif": "departure",
+          "key": "f13",
+          "value": "1969-1973",
+          "sourceIds": [
+            "s4",
+            "s5"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A política de Vietnamização do governo Nixon buscou transferir maior parcela do combate às forç",
+            "en": "Nixon's Vietnamization policy sought to shift a greater share of combat responsibility to South Vietnamese forces while U.S. forces withdrew.",
+            "es": "Nixon's Vietnamization policy sought to shift a greater share of combat responsibility to South Vietnamese forces while U.S. forces withdrew."
+          },
+          "copy": {
+            "pt": "A política de Vietnamização do governo Nixon buscou transferir maior parcela do combate às forças sul-vietnamitas enquanto as tropas americanas se retiravam.",
+            "en": "Nixon's Vietnamization policy sought to shift a greater share of combat responsibility to South Vietnamese forces while U.S. forces withdrew.",
+            "es": "Nixon's Vietnamization policy sought to shift a greater share of combat responsibility to South Vietnamese forces while U.S. forces withdrew."
+          }
+        },
+        {
+          "id": "f14",
+          "motif": "record",
+          "key": "f14",
+          "value": "January 27, 1973",
+          "sourceIds": [
+            "s8",
+            "s9",
+            "s10"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O acordo de Paris foi assinado em 27 de janeiro de 1973 por representantes dos Estados Unidos, ",
+            "en": "The Paris agreement was signed on January 27, 1973, by representatives of the United States, the Republic of Vietnam, the Democratic Republic of Vietnam and the Provisional Revolutionary Government.",
+            "es": "The Paris agreement was signed on January 27, 1973, by representatives of the United States, the Republic of Vietnam, the Democratic Republic of Vietnam and the Provisional Revolutionary Government."
+          },
+          "copy": {
+            "pt": "O acordo de Paris foi assinado em 27 de janeiro de 1973 por representantes dos Estados Unidos, da República do Vietnã, da República Democrática do Vietnã e do Governo Revolucionário Provisório.",
+            "en": "The Paris agreement was signed on January 27, 1973, by representatives of the United States, the Republic of Vietnam, the Democratic Republic of Vietnam and the Provisional Revolutionary Government.",
+            "es": "The Paris agreement was signed on January 27, 1973, by representatives of the United States, the Republic of Vietnam, the Democratic Republic of Vietnam and the Provisional Revolutionary Government."
+          }
+        },
+        {
+          "id": "f15",
+          "motif": "signal",
+          "key": "f15",
+          "value": "1973-1975",
+          "sourceIds": [
+            "s5",
+            "s8",
+            "s11"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "As forças dos Estados Unidos deixaram o Vietnã em 1973, mas a guerra entre forças vietnamitas c",
+            "en": "U.S. forces left Vietnam in 1973, but warfare continued between Vietnamese forces after the agreement.",
+            "es": "U.S. forces left Vietnam in 1973, but warfare continued between Vietnamese forces after the agreement."
+          },
+          "copy": {
+            "pt": "As forças dos Estados Unidos deixaram o Vietnã em 1973, mas a guerra entre forças vietnamitas continuou depois do acordo.",
+            "en": "U.S. forces left Vietnam in 1973, but warfare continued between Vietnamese forces after the agreement.",
+            "es": "U.S. forces left Vietnam in 1973, but warfare continued between Vietnamese forces after the agreement."
+          }
+        },
+        {
+          "id": "f16",
+          "motif": "departure",
+          "key": "f16",
+          "value": "April 30, 1975",
+          "sourceIds": [
+            "s2",
+            "s11",
+            "s12"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Saigon caiu para forças norte-vietnamitas em 30 de abril de 1975",
+            "en": "Saigon fell to North Vietnamese forces on April 30, 1975, and the event marked the end of the Republic of Vietnam government and the close of the war commonly dated 1955-1975.",
+            "es": "Saigon fell to North Vietnamese forces on April 30, 1975, and the event marked the end of the Republic of Vietnam government and the close of the war commonly dated 1955-1975."
+          },
+          "copy": {
+            "pt": "Saigon caiu para forças norte-vietnamitas em 30 de abril de 1975. O episódio marcou o fim do governo da República do Vietnã e o encerramento da guerra, comumente datada de 1955 a 1975.",
+            "en": "Saigon fell to North Vietnamese forces on April 30, 1975, and the event marked the end of the Republic of Vietnam government and the close of the war commonly dated 1955-1975.",
+            "es": "Saigon fell to North Vietnamese forces on April 30, 1975, and the event marked the end of the Republic of Vietnam government and the close of the war commonly dated 1955-1975."
+          }
+        },
+        {
+          "id": "f17",
+          "motif": "departure",
+          "key": "f17",
+          "value": "1975 onward",
+          "sourceIds": [
+            "s11",
+            "s12",
+            "s16"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O fim da guerra desencadeou deslocamentos e migrações em grande escala",
+            "en": "The war's end initiated large-scale displacement and migration; Vietnamese refugees and diaspora communities remember 1975 in varied, sometimes conflicting ways.",
+            "es": "The war's end initiated large-scale displacement and migration; Vietnamese refugees and diaspora communities remember 1975 in varied, sometimes conflicting ways."
+          },
+          "copy": {
+            "pt": "O fim da guerra desencadeou deslocamentos e migrações em grande escala. Comunidades de refugiados e da diáspora vietnamita guardam memórias variadas e, por vezes, conflitantes de 1975.",
+            "en": "The war's end initiated large-scale displacement and migration; Vietnamese refugees and diaspora communities remember 1975 in varied, sometimes conflicting ways.",
+            "es": "The war's end initiated large-scale displacement and migration; Vietnamese refugees and diaspora communities remember 1975 in varied, sometimes conflicting ways."
+          }
+        },
+        {
+          "id": "f18",
+          "motif": "earth",
+          "key": "f18",
+          "value": "1975 to present",
+          "sourceIds": [
+            "s15",
+            "s16"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O legado da guerra permanece em desafios humanitários e ambientais, incluindo munições não deto",
+            "en": "The war's legacy remains visible in unresolved humanitarian and environmental work, including unexploded ordnance and contaminated sites associated with wartime defoliants.",
+            "es": "The war's legacy remains visible in unresolved humanitarian and environmental work, including unexploded ordnance and contaminated sites associated with wartime defoliants."
+          },
+          "copy": {
+            "pt": "O legado da guerra permanece em desafios humanitários e ambientais, incluindo munições não detonadas e áreas contaminadas associadas a desfolhantes usados durante o conflito.",
+            "en": "The war's legacy remains visible in unresolved humanitarian and environmental work, including unexploded ordnance and contaminated sites associated with wartime defoliants.",
+            "es": "The war's legacy remains visible in unresolved humanitarian and environmental work, including unexploded ordnance and contaminated sites associated with wartime defoliants."
+          }
+        },
+        {
+          "id": "f19",
+          "motif": "record",
+          "key": "f19",
+          "value": "Interpretive",
+          "sourceIds": [
+            "s1",
+            "s2",
+            "s6",
+            "s12",
+            "s16"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "As interpretações históricas divergem sobre responsabilidade, legitimidade, estratégia e o sign",
+            "en": "Historical interpretations differ over responsibility, legitimacy, strategy and the meaning of 1975; those differences should be attributed rather than silently collapsed.",
+            "es": "Historical interpretations differ over responsibility, legitimacy, strategy and the meaning of 1975; those differences should be attributed rather than silently collapsed."
+          },
+          "copy": {
+            "pt": "As interpretações históricas divergem sobre responsabilidade, legitimidade, estratégia e o significado de 1975. Essas diferenças devem ser atribuídas às fontes, não fundidas sem explicação.",
+            "en": "Historical interpretations differ over responsibility, legitimacy, strategy and the meaning of 1975; those differences should be attributed rather than silently collapsed.",
+            "es": "Historical interpretations differ over responsibility, legitimacy, strategy and the meaning of 1975; those differences should be attributed rather than silently collapsed."
+          }
+        },
+        {
+          "id": "f20",
+          "motif": "record",
+          "key": "f20",
+          "value": "1973 and 1975",
+          "sourceIds": [
+            "s5",
+            "s8",
+            "s9",
+            "s11",
+            "s12"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O acordo de 1973 e a queda de Saigon em 1975 foram momentos distintos",
+            "en": "The 1973 agreement and the 1975 fall of Saigon are distinct turning points: one ended direct U.S. participation under the accord, the other ended the South Vietnamese government and the war's final military phase.",
+            "es": "The 1973 agreement and the 1975 fall of Saigon are distinct turning points: one ended direct U.S. participation under the accord, the other ended the South Vietnamese government and the war's final military phase."
+          },
+          "copy": {
+            "pt": "O acordo de 1973 e a queda de Saigon em 1975 foram momentos distintos. O primeiro encerrou a participação militar direta dos Estados Unidos nos termos do acordo. O segundo marcou o fim do governo sul-vietnamita e da fase militar final.",
+            "en": "The 1973 agreement and the 1975 fall of Saigon are distinct turning points: one ended direct U.S. participation under the accord, the other ended the South Vietnamese government and the war's final military phase.",
+            "es": "The 1973 agreement and the 1975 fall of Saigon are distinct turning points: one ended direct U.S. participation under the accord, the other ended the South Vietnamese government and the war's final military phase."
+          }
+        },
+        {
+          "id": "f29",
+          "motif": "departure",
+          "key": "bench-f29",
+          "value": "documented claim f29",
+          "sourceIds": [
+            "s18"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Dien Bien Phu caiu em 7 de maio de 1954, após um cerco de quatro meses",
+            "en": "Dien Bien Phu fell on May 7, 1954, after a four-month siege, and France then withdrew from the region.",
+            "es": "Dien Bien Phu fell on May 7, 1954, after a four-month siege, and France then withdrew from the region."
+          },
+          "copy": {
+            "pt": "Dien Bien Phu caiu em 7 de maio de 1954, após um cerco de quatro meses. A França então se retirou da região.",
+            "en": "Dien Bien Phu fell on May 7, 1954, after a four-month siege, and France then withdrew from the region.",
+            "es": "Dien Bien Phu fell on May 7, 1954, after a four-month siege, and France then withdrew from the region."
+          }
+        },
+        {
+          "id": "f30",
+          "motif": "signal",
+          "key": "bench-f30",
+          "value": "documented claim f30",
+          "sourceIds": [
+            "s18"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Em Genebra, em 1954, França e Viet Minh concordaram com um cessar-fogo e uma divisão temporária",
+            "en": "At Geneva in 1954, France and the Viet Minh agreed to a cease-fire and a temporary division near the 17th parallel; French forces remained in the South and Ho Chi Minh's forces controlled the North.",
+            "es": "At Geneva in 1954, France and the Viet Minh agreed to a cease-fire and a temporary division near the 17th parallel; French forces remained in the South and Ho Chi Minh's forces controlled the North."
+          },
+          "copy": {
+            "pt": "Em Genebra, em 1954, França e Viet Minh concordaram com um cessar-fogo e uma divisão temporária perto do paralelo 17. Forças francesas permaneceram no Sul e as forças de Ho Chi Minh controlaram o Norte.",
+            "en": "At Geneva in 1954, France and the Viet Minh agreed to a cease-fire and a temporary division near the 17th parallel; French forces remained in the South and Ho Chi Minh's forces controlled the North.",
+            "es": "At Geneva in 1954, France and the Viet Minh agreed to a cease-fire and a temporary division near the 17th parallel; French forces remained in the South and Ho Chi Minh's forces controlled the North."
+          }
+        },
+        {
+          "id": "f31",
+          "motif": "signal",
+          "key": "bench-f31",
+          "value": "documented claim f31",
+          "sourceIds": [
+            "s18"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "O acordo de Genebra previa eleições gerais em 1956 e a neutralidade do Laos e do Camboja",
+            "en": "The Geneva settlement called for general elections in 1956 and for Laos and Cambodia to remain neutral.",
+            "es": "The Geneva settlement called for general elections in 1956 and for Laos and Cambodia to remain neutral."
+          },
+          "copy": {
+            "pt": "O acordo de Genebra previa eleições gerais em 1956 e a neutralidade do Laos e do Camboja.",
+            "en": "The Geneva settlement called for general elections in 1956 and for Laos and Cambodia to remain neutral.",
+            "es": "The Geneva settlement called for general elections in 1956 and for Laos and Cambodia to remain neutral."
+          }
+        },
+        {
+          "id": "f32",
+          "motif": "signal",
+          "key": "bench-f32",
+          "value": "documented claim f32",
+          "sourceIds": [
+            "s18"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Os Estados Unidos não assinaram o segundo acordo de Genebra",
+            "en": "The United States did not sign the second Geneva agreement; as France withdrew, it established its own government in South Vietnam and appointed Ngo Dinh Diem to lead it.",
+            "es": "The United States did not sign the second Geneva agreement; as France withdrew, it established its own government in South Vietnam and appointed Ngo Dinh Diem to lead it."
+          },
+          "copy": {
+            "pt": "Os Estados Unidos não assinaram o segundo acordo de Genebra. Durante a retirada francesa, criaram um governo próprio no Vietnã do Sul e nomearam Ngo Dinh Diem como seu líder.",
+            "en": "The United States did not sign the second Geneva agreement; as France withdrew, it established its own government in South Vietnam and appointed Ngo Dinh Diem to lead it.",
+            "es": "The United States did not sign the second Geneva agreement; as France withdrew, it established its own government in South Vietnam and appointed Ngo Dinh Diem to lead it."
+          }
+        },
+        {
+          "id": "f34",
+          "motif": "signal",
+          "key": "bench-f34",
+          "value": "documented claim f34",
+          "sourceIds": [
+            "s19"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Uma avaliação de inteligência dos Estados Unidos, de 1967, descreveu mudanças repetidas de gove",
+            "en": "A 1967 U.S. intelligence estimate described repeated regime changes and a deteriorating military situation in South Vietnam after Ngo Dinh Diem's 1963 overthrow.",
+            "es": "A 1967 U.S. intelligence estimate described repeated regime changes and a deteriorating military situation in South Vietnam after Ngo Dinh Diem's 1963 overthrow."
+          },
+          "copy": {
+            "pt": "Uma avaliação de inteligência dos Estados Unidos, de 1967, descreveu mudanças repetidas de governo e deterioração da situação militar no Vietnã do Sul após a derrubada de Ngo Dinh Diem em 1963. Trata-se de uma avaliação contemporânea atribuída aos seus autores.",
+            "en": "A 1967 U.S. intelligence estimate described repeated regime changes and a deteriorating military situation in South Vietnam after Ngo Dinh Diem's 1963 overthrow.",
+            "es": "A 1967 U.S. intelligence estimate described repeated regime changes and a deteriorating military situation in South Vietnam after Ngo Dinh Diem's 1963 overthrow."
+          }
+        },
+        {
+          "id": "f35",
+          "motif": "signal",
+          "key": "bench-f35",
+          "value": "documented claim f35",
+          "sourceIds": [
+            "s19"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "A mesma avaliação americana de 1967 descreveu tensões regionais, religiosas e entre civis e mil",
+            "en": "The 1967 U.S. intelligence estimate described regional, religious, and civilian-military divisions in South Vietnam; this is an attributed contemporary assessment.",
+            "es": "The 1967 U.S. intelligence estimate described regional, religious, and civilian-military divisions in South Vietnam; this is an attributed contemporary assessment."
+          },
+          "copy": {
+            "pt": "A mesma avaliação americana de 1967 descreveu tensões regionais, religiosas e entre civis e militares no Vietnã do Sul. O documento reflete a perspectiva institucional de seus autores.",
+            "en": "The 1967 U.S. intelligence estimate described regional, religious, and civilian-military divisions in South Vietnam; this is an attributed contemporary assessment.",
+            "es": "The 1967 U.S. intelligence estimate described regional, religious, and civilian-military divisions in South Vietnam; this is an attributed contemporary assessment."
+          }
+        },
+        {
+          "id": "f37",
+          "motif": "sound",
+          "key": "bench-f37",
+          "value": "documented claim f37",
+          "sourceIds": [
+            "s20"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Um guia dos Arquivos Nacionais dos Estados Unidos identifica, no uso americano, o Exército Popu",
+            "en": "A National Archives reference guide identifies the People's Army of Vietnam as the North Vietnamese Army and the Army of the Republic of Vietnam as the South Vietnamese Army in U.S. usage.",
+            "es": "A National Archives reference guide identifies the People's Army of Vietnam as the North Vietnamese Army and the Army of the Republic of Vietnam as the South Vietnamese Army in U.S. usage."
+          },
+          "copy": {
+            "pt": "Um guia dos Arquivos Nacionais dos Estados Unidos identifica, no uso americano, o Exército Popular do Vietnã como Exército Norte-Vietnamita e o Exército da República do Vietnã como Exército Sul-Vietnamita.",
+            "en": "A National Archives reference guide identifies the People's Army of Vietnam as the North Vietnamese Army and the Army of the Republic of Vietnam as the South Vietnamese Army in U.S. usage.",
+            "es": "A National Archives reference guide identifies the People's Army of Vietnam as the North Vietnamese Army and the Army of the Republic of Vietnam as the South Vietnamese Army in U.S. usage."
+          }
+        },
+        {
+          "id": "f38",
+          "motif": "sound",
+          "key": "bench-f38",
+          "value": "documented claim f38",
+          "sourceIds": [
+            "s20"
+          ],
+          "status": "verified",
+          "heading": {
+            "pt": "Segundo os Arquivos Nacionais dos Estados Unidos, aliados americanos e sul-vietnamitas usavam o",
+            "en": "The National Archives guide explains that U.S. and South Vietnamese allies used the term Viet Cong for southern insurgents, while the official names included the National Liberation Front and the People's Liberation Armed Forces.",
+            "es": "The National Archives guide explains that U.S. and South Vietnamese allies used the term Viet Cong for southern insurgents, while the official names included the National Liberation Front and the People's Liberation Armed Forces."
+          },
+          "copy": {
+            "pt": "Segundo os Arquivos Nacionais dos Estados Unidos, aliados americanos e sul-vietnamitas usavam o termo Viet Cong para insurgentes do Sul. Os nomes oficiais incluíam Frente de Libertação Nacional e Forças Armadas de Libertação Popular.",
+            "en": "The National Archives guide explains that U.S. and South Vietnamese allies used the term Viet Cong for southern insurgents, while the official names included the National Liberation Front and the People's Liberation Armed Forces.",
+            "es": "The National Archives guide explains that U.S. and South Vietnamese allies used the term Viet Cong for southern insurgents, while the official names included the National Liberation Front and the People's Liberation Armed Forces."
+          }
+        }
+      ],
+      "supportingContext": [
+        {
+          "id": "colonial-context",
+          "title": "Colonial history and division",
+          "sourceIds": [
+            "s18",
+            "s1",
+            "s2"
+          ],
+          "copy": {
+            "pt": "O conflito de 1955–1975 se desenvolveu após a guerra anticolonial contra a França e a divisão provisória estabelecida em Genebra. Essa sequência oferece contexto, sem reduzir as escolhas políticas vietnamitas à disputa entre potências externas.",
+            "en": "The 1955–1975 conflict followed the anti-colonial war against France and the provisional division established at Geneva. This sequence provides context without reducing Vietnamese political choices to a dispute between outside powers.",
+            "es": "El conflicto de 1955–1975 siguió a la guerra anticolonial contra Francia y a la división provisional acordada en Ginebra. Este contexto no reduce las decisiones vietnamitas a la disputa entre potencias extranjeras."
+          }
+        },
+        {
+          "id": "policy-perspective",
+          "title": "U.S. policy and its documentary record",
+          "sourceIds": [
+            "s1",
+            "s18",
+            "s19"
+          ],
+          "copy": {
+            "pt": "Documentos do Departamento de Estado e estimativas de inteligência registram decisões e percepções oficiais dos Estados Unidos. Ao usá-los, o roteiro identifica seu ponto de vista e os limites de cada documento.",
+            "en": "State Department records and intelligence estimates document U.S. official decisions and perceptions. The script attributes that viewpoint and notes the limits of each document.",
+            "es": "Los documentos del Departamento de Estado y las estimaciones de inteligencia registran decisiones y percepciones oficiales estadounidenses. El guion atribuye ese punto de vista y señala los límites de cada documento."
+          }
+        },
+        {
+          "id": "civilian-experience",
+          "title": "Civilian experience and displacement",
+          "sourceIds": [
+            "s11",
+            "s12",
+            "s16",
+            "s24",
+            "s25"
+          ],
+          "copy": {
+            "pt": "Registros institucionais ajudam a reconstruir decisões e cronologias, enquanto arquivos orais registram experiências e memórias de pessoas afetadas. Uma narrativa deve reconhecer que essas lembranças podem divergir.",
+            "en": "Institutional records help reconstruct decisions and chronology, while oral-history archives preserve the experiences and memories of affected people. Those memories may differ.",
+            "es": "Los registros institucionales ayudan a reconstruir decisiones y cronologías, mientras que los archivos orales preservan experiencias y recuerdos de personas afectadas. Esos recuerdos pueden diferir."
+          }
+        }
+      ],
+      "coverageAreas": [
+        {
+          "id": "colonial-war",
+          "title": "Colonial rule and the First Indochina War",
+          "factIds": [
+            "f01",
+            "f29",
+            "f30"
+          ]
+        },
+        {
+          "id": "geneva-division",
+          "title": "Geneva settlement and Vietnam division",
+          "factIds": [
+            "f02",
+            "f03",
+            "f30",
+            "f31",
+            "f32"
+          ]
+        },
+        {
+          "id": "politics-cold-war",
+          "title": "Vietnamese political aims and Cold War context",
+          "factIds": [
+            "f04",
+            "f32"
+          ]
+        },
+        {
+          "id": "escalation",
+          "title": "U.S. advice, assistance and escalation",
+          "factIds": [
+            "f05",
+            "f07",
+            "f08"
+          ]
+        },
+        {
+          "id": "tonkin",
+          "title": "Gulf of Tonkin controversy",
+          "factIds": [
+            "f06",
+            "f07"
+          ]
+        },
+        {
+          "id": "people-tet",
+          "title": "People, civilians, Tet and antiwar movement",
+          "factIds": [
+            "f09",
+            "f10",
+            "f11",
+            "f12",
+            "f34",
+            "f35"
+          ]
+        },
+        {
+          "id": "withdrawal-accord",
+          "title": "Vietnamization and Paris Peace Accords",
+          "factIds": [
+            "f13",
+            "f14",
+            "f15",
+            "f20"
+          ]
+        },
+        {
+          "id": "fall-legacy",
+          "title": "Fall of Saigon, displacement and legacy",
+          "factIds": [
+            "f16",
+            "f17",
+            "f18",
+            "f19",
+            "f20"
+          ]
+        }
+      ],
+      "conflictDecisions": []
+    }
+  ]
+}

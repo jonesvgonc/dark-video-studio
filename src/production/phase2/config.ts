@@ -35,6 +35,7 @@ const settings = z.strictObject({
   llmRoutingPreset:z.enum(["free-cloud-quality","free-cloud-balanced","free-cloud-high-volume","groq-only","google-free-only","openrouter-free-only","local-only","custom"]).default("custom"),
   ollamaEndpoint: z.url({protocol:/^https?$/u}).refine((value)=>{const endpoint=new URL(value);return !endpoint.username&&!endpoint.password&&!endpoint.search&&!endpoint.hash&&endpoint.pathname==="/";},{message:"Use an Ollama HTTP(S) origin without credentials, path, query or fragment"}).transform((value)=>new URL(value).origin).optional(),
   search: z.enum(["catalog", "searxng", "brave"]).default("catalog"),
+  researchSearchFallback: z.enum(["disabled", "searxng", "brave"]).default("searxng"),
   searchUrl: z.url({ protocol: /^https?$/ }).optional(),
   tts: ttsProvider.default(ttsDefault),
   image: z.enum(["illustration", "comfyui"]).default("illustration"),

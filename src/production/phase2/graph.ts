@@ -13,6 +13,7 @@ import { alignScriptToAudio, segmentNarration, segmentNarrationByCount, timedWor
 import { draftFromUserText, draftScript, investigate, makeStoryboard, generateStoryboard, validateResearch,
   type Draft, type Research, type ShotPlan } from "./research.ts";
 import { safeId, type Config } from "./config.ts";
+import { researchCatalogFingerprint } from "./research-catalogs.ts";
 import { comfyPresets, comfyWorkflowRevision } from "./comfyui.ts";
 import { narrationVoice, speechModelInputs } from "./neural-speech.ts";
 import { createConfiguredLlm } from "./gemini-llm.ts";
@@ -184,13 +185,16 @@ export const registry: Registry<Context, Output> = {
       config.inputs.script ? hashFile(config.inputs.script) : undefined)),
   },
   research: {
-    version: 2, deps: ["initialize"], attempts: 3,
-    inputs: ({ config }) => [config.topic, config.providers.search, config.researchAssessment, hashFile(config.catalog), settings("DVS_SEARXNG_URL"),
-      ...(config.providers.search === "searxng" ? [config.providers.searchUrl, config.language] : [])],
+    version: 3, deps: ["initialize"], attempts: 3,
+    inputs: ({ config }) => [config.topic, config.providers.search, config.providers.researchSearchFallback,
+      config.researchAssessment, hashFile(config.catalog), researchCatalogFingerprint(), settings("DVS_SEARXNG_URL"),
+      ...(config.providers.search !== "catalog" ||
+        (config.providers.search === "catalog" && config.providers.researchSearchFallback !== "disabled")
+        ? [config.providers.searchUrl, config.language] : [])],
     run: async ({ config, store, output }, _get, { signal }) => {
       const evidence = await investigate(config, signal);
-      if (config.providers.search !== "catalog") store.recordUsage(config.providers.search, fingerprint(config.topic), {
-        currency: "USD", micros: 0, actualKnown: config.providers.search === "searxng",
+      if (evidence.searchProvider) store.recordUsage(evidence.searchProvider, fingerprint(config.topic), {
+        currency: "USD", micros: 0, actualKnown: evidence.searchProvider === "searxng",
       });
       return save(output, "research.json", evidence);
     },

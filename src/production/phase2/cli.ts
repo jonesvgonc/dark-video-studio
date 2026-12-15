@@ -61,12 +61,13 @@ function configureProjectTemplate(config: ReturnType<typeof getConfig>, values: 
 }
 
 export function isPhase2(args: string[]) {
-  return ["project", "pipeline", "stage", "scene", "stock", "providers", "tts", "audio", "google", "llm", "production", "template", "video-template", "batch", "visual-assets","visual-prompts","visual-lab","subtitles","subtitle-presets","local-media"].includes(args[0]) ||
+  return ["project", "pipeline", "stage", "scene", "stock", "providers", "tts", "audio", "google", "llm", "production", "template", "video-template", "batch", "research", "visual-assets","visual-prompts","visual-lab","subtitles","subtitle-presets","local-media"].includes(args[0]) ||
     (args[0] === "render" && ["preview", "final"].includes(args[1]));
 }
 
 const commands: Record<string, string[]> = {
   project: ["create", "list", "status", "approve", "export", "apply-video-template", "render-preview"],
+  research: ["catalog", "draft"],
   pipeline: ["run", "resume", "pause", "cancel"],
   stage: ["run", "retry"],
   scene: ["regenerate"],
@@ -207,6 +208,7 @@ export async function phaseMain(args: string[]) {
       "image-file":{type:"string",multiple:true},"image-dir":{type:"string",multiple:true},"visual-manifest":{type:"string"},
       "visual-prompts":{type:"string"},"visual-prompt-policy":{type:"string"},"prompt-parsing":{type:"string"},
       ids:{type:"string"},positive:{type:"string"},negative:{type:"string"},clean:{type:"boolean"},
+      "fact-ids":{type:"string"},
       style:{type:"string"},"prompt-mode":{type:"string"},"quality-preset":{type:"string"},prompt:{type:"string"},scene:{type:"string"},"scene-index":{type:"string"},"workflow-name":{type:"string"},
       scale:{type:"string"},"generation-seconds":{type:"string"},"usable-rate":{type:"string"},images:{type:"string"},
       "asset-policy":{type:"string"},"asset-ordering":{type:"string"},"allow-visual-reuse":{type:"boolean"},
@@ -269,6 +271,25 @@ export async function phaseMain(args: string[]) {
   const maxPositionals = isCloudModelDiscovery ? 4 : 3;
   if (!Object.hasOwn(commands, category) || !commands[category].includes(action) || positionals.length > maxPositionals) {
     throw new Error("Unknown Phase 2 command " + command);
+  }
+  if(category==="research"){
+    if(action==="catalog"&&operand==="list"){const result=app.researchCatalogs.list();print(result);if(result.status!=="completed")process.exitCode=1;return;}
+    if(action==="catalog"&&operand==="match"){
+      if(!values.topic)throw new Error("Use research catalog match --topic <subject> [--project <project-id>]");
+      const result=app.researchCatalogs.match(values.topic,values.project);print(result);if(result.status!=="completed")process.exitCode=1;return;
+    }
+    if(action==="draft"&&operand==="show"){
+      if(!values.project)throw new Error("Use research draft show --project <project-id>");
+      const result=app.researchCatalogs.draft(values.project);print(result);if(result.status!=="completed")process.exitCode=1;return;
+    }
+    if(action==="draft"&&operand==="approve"){
+      if(!values.project||!values.id||!values["fact-ids"]||!values.reviewer)
+        throw new Error("Use research draft approve --project <project-id> --id <catalog-id> --fact-ids <fact-id,...> --reviewer <name> after reviewing the draft sources and claims");
+      const result=app.researchCatalogs.approve({projectId:values.project,catalogId:values.id,
+        factIds:values["fact-ids"].split(",").map((id)=>safeId.parse(id.trim())),reviewer:values.reviewer});
+      print(result);if(result.status!=="completed")process.exitCode=1;return;
+    }
+    throw new Error("Use research catalog list|match, research draft show or research draft approve");
   }
   if(category==="visual-lab"){
     const id=values.id??operand;const file=values.file?resolve(values.file):undefined;

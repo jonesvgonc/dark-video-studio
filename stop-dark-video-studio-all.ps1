@@ -12,17 +12,20 @@ $state = Get-Content -LiteralPath $stateFile -Raw | ConvertFrom-Json
 $errors = @()
 foreach ($service in @($state.services | Where-Object { $_.startedByThisLauncher -and $_.pid })) {
   try {
-    $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$($service.pid)" -ErrorAction SilentlyContinue
+    # Get-Process exposes StartTime consistently in Windows PowerShell and
+    # PowerShell 7. CIM CreationDate can already be a DateTime in PowerShell 7.
+    $proc = Get-Process -Id $service.pid -ErrorAction SilentlyContinue
     if (-not $proc) { Write-Host "$($service.name): already stopped."; continue }
-    $created = [Management.ManagementDateTimeConverter]::ToDateTime($proc.CreationDate).ToUniversalTime()
-    $expected = [DateTime]::Parse($service.startedAt).ToUniversalTime()
+    $created = $proc.StartTime.ToUniversalTime()
+    $expected = ([DateTime]$service.startedAt).ToUniversalTime()
     if ([math]::Abs(($created - $expected).TotalSeconds) -gt 5) {
       Write-Warning "$($service.name): PID $($service.pid) has been reused; leaving it untouched."
+      $errors += $service.name
       continue
     }
-    $expectedImage = if ($service.processName -eq 'powershell') { 'powershell.exe' } elseif ($service.processName -eq 'pwsh') { 'pwsh.exe' } else { "$($service.processName).exe" }
-    if ($proc.Name -ne $expectedImage) {
+    if ($proc.ProcessName -ne $service.processName) {
       Write-Warning "$($service.name): PID $($service.pid) no longer matches the recorded process image; leaving it untouched."
+      $errors += $service.name
       continue
     }
     Write-Host "Stopping $($service.name) process tree (PID $($service.pid))..."

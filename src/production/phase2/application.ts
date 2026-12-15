@@ -8,7 +8,7 @@ import { context, registry, type Stage } from "./graph.ts";
 import { outputStage, outputTargets, outputTargetSchema, planProduction, productionInputsSchema, type OutputTarget, type ProductionInputs } from "./planning.ts";
 import { execute, Journal, type ExecutionResult } from "./runner.ts";
 import { Store } from "../store.ts";
-import { fingerprint, hashFile, workspace, writeJson } from "../io.ts";
+import { fingerprint, hashFile, root, workspace, writeJson } from "../io.ts";
 import { availableArtifactTypes, importUserArtifact, readArtifactRegistry, syncProjectArtifacts, type ArtifactType } from "./artifacts.ts";
 import { ScriptTemplateStore, presetTemplates, scriptTemplateSchema } from "./script-templates.ts";
 import { productionProfileDefaultFields } from "./production-profiles.ts";
@@ -45,6 +45,7 @@ import { archiveVisualAsset, deleteSavedVisualPrompt, deleteVisualAssetReference
 import { archiveProject, dashboardSummary, deleteProjectMetadata, duplicateProject, listProjectSummaries, renameProject } from "./project-management.ts";
 import { createDraftId, deleteWizardDraft, getWizardDraft, listWizardDrafts, saveWizardDraft } from "./ui-workspace.ts";
 import { browseLocalFiles, inspectLocalFile, readLocalText } from "./ui-workspace.ts";
+import { approveResearchCatalogDraft, discoverResearchCatalogTopics, listResearchCatalogs, readResearchCatalogDraft } from "./research-catalogs.ts";
 import { persistTimelineEdits, readTimelineEdits, validateTimelineEdits } from "./timeline-edits.ts";
 import { ProductionProfileStore, applyProductionProfile, mergeProductionProfileUpdate, productionProfileSchema, type ProductionProfile } from "./production-profiles.ts";
 import { GeneralSettingsStore, generalSettingsSchema, effectiveBatchConcurrency } from "./general-settings.ts";
@@ -1290,7 +1291,13 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
     filter:(rawKind:unknown,records:{id:string}[],archivedOnly=false)=>{try{return response(registryStateStore.filter(configurationRegistryKindSchema.parse(rawKind),records,archivedOnly));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
     setArchived:(rawKind:unknown,id:string,archived:boolean)=>{try{const kind=configurationRegistryKindSchema.parse(rawKind);const exists=kind==="script"?templates.list({includeArchived:true}).data?.some((row:{id:string})=>row.id===id):kind==="video"?videoTemplates.list().data?.some((row:{id:string})=>row.id===id):kind==="subtitle"?subtitles.listPresets().data?.some((row:{id:string})=>row.id===id):kind==="style"?visualIntelligence.styles.list().data?.some((row:{id:string})=>row.id===id):kind==="quality"?visualIntelligence.qualityPresets.list().data?.some((row:{id:string})=>row.id===id):kind==="bible"?visualIntelligence.bibleTemplates.list().data?.some((row:{id:string})=>row.id===id):kind==="voice"?audioConfiguration.voices().data?.some((row:{id:string})=>row.id===id):kind==="audio-processing"?audioConfiguration.processingPresets().data?.some((row:{id:string})=>row.id===id):kind==="youtube-description"?youtubeConfiguration.descriptions().data?.some((row:{id:string})=>row.id===id):youtubeConfiguration.thumbnails().data?.some((row:{id:string})=>row.id===id);if(!exists)throw new Error(`Configuration registry record not found: ${kind}/${id}`);return response(registryStateStore.setArchived(kind,id,archived));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
   };
-  const service = {project, production, content, templates, videoTemplates, subtitles, configurationRegistries, productionProfiles, projectConfiguration, configurationImpact, generalSettings, backups, audioConfiguration, youtubeConfiguration, timelineStudio, audio, creativeStudio, visualAssets, visualPrompts, visualIntelligence, visualLibrary, visualStudio, batches, providers, quota, render, approval, artifacts, localFiles,
+  const researchCatalogs={
+    list:()=>{try{return response(listResearchCatalogs());}catch(error){return response<null>(null,{status:"failed",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+    match:(topic:string,projectId?:string)=>{try{if(topic.trim().length<3)throw new Error("Topic must contain at least three characters");const selected=projectId?getConfig(projectId).catalog:join(root,"projects/research-catalog.json");return response(discoverResearchCatalogTopics(topic,selected).map(({catalogId,topic:item,score})=>({catalogId,aliases:item.aliases,score})));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+    draft:(projectId:string)=>{try{const draft=readResearchCatalogDraft(projectId);return draft?response(draft):response<null>(null,{status:"failed",blockingIssues:[`Research catalog draft not found for ${projectId}`]});}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+    approve:(input:{projectId:string;catalogId:string;factIds:string[];reviewer:string})=>{try{return response(approveResearchCatalogDraft(input));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+  };
+  const service = {project, production, content, templates, videoTemplates, subtitles, researchCatalogs, configurationRegistries, productionProfiles, projectConfiguration, configurationImpact, generalSettings, backups, audioConfiguration, youtubeConfiguration, timelineStudio, audio, creativeStudio, visualAssets, visualPrompts, visualIntelligence, visualLibrary, visualStudio, batches, providers, quota, render, approval, artifacts, localFiles,
     subscribe(listener: ProgressListener) { listeners.add(listener); return () => listeners.delete(listener); }};
   return service;
 }

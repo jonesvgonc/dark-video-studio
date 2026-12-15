@@ -321,7 +321,16 @@ npm run studio -- providers check --project voyager-demo
 npm run studio -- stage retry research --project voyager-demo --progress
 ```
 
-The project URL is stored in `providers.searchUrl`. Without a project URL, the adapter uses `DVS_SEARXNG_URL` or defaults to `http://127.0.0.1:8888`. Searches use the project language. New results appear as candidates in `out/<id>/phase2/research.json`. Only reviewed catalog entries can support script claims. [SearXNG search API](https://docs.searxng.org/dev/search_api.html)
+Research checks the approved catalog index at `projects/catalog-index.json` before creating a search adapter. If a matching catalog has evidence, the external search provider is not called. If the catalog evidence is absent, the project `providers.search` provider is used; when it is `catalog`, `providers.researchSearchFallback` selects the fallback (`searxng` by default, or `disabled` / `brave`). The project URL is stored in `providers.searchUrl`; SearXNG otherwise uses `DVS_SEARXNG_URL` or `http://127.0.0.1:8888`. Search results remain candidate evidence. New topics create `out/<id>/phase2/research-catalog-draft.json` with exact source URLs and proposed, unverified claims. These claims do not satisfy research validation or reach a script until an explicit human review promotes selected facts into a catalog.
+
+```powershell
+npm run studio -- research catalog list
+npm run studio -- research catalog match --topic "história da guerra no Vietnã" --project vietnahistory
+npm run studio -- research draft show --project <project-id>
+npm run studio -- research draft approve --project <project-id> --id <catalog-id> --fact-ids <fact-id-1,fact-id-2> --reviewer "Jones"
+```
+
+After approval, retry the project's research stage so it re-reads the newly indexed catalog. To keep a project offline, set `providers.researchSearchFallback` to `disabled`. [SearXNG search API](https://docs.searxng.org/dev/search_api.html)
 
 The Windows instance installed for this studio uses the official SearXNG source at revision `41017942909eb759cf3f0ed820d7b8001582ef0a` with a Windows compatibility adjustment to Valkey error logging. To restart the installed workspace instance, run this in PowerShell from the repository root.
 
