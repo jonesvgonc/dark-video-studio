@@ -7,6 +7,7 @@ import { readJson, workspace, writeJson } from "../io.ts";
 import type { Store } from "../store.ts";
 import type { Config } from "./config.ts";
 import type { Journal } from "./runner.ts";
+import type { RenderProgressTelemetry } from "./render-telemetry.ts";
 
 export function buildProductionReport(options: {config: Config; format: Format; store: Store; journal?: Journal;
   formatOutput: string; runId?: string; state?: string; narrationDurationSeconds?: number;
@@ -86,6 +87,13 @@ export function buildProductionReport(options: {config: Config; format: Format; 
   };
   const gpuGenerationMs = events.filter(({message}) => message === "ComfyUI completed").reduce((total, event) => total + parseElapsed(event), 0);
   const runElapsedMs = run?.started ? Math.max(0, Date.parse(run.ended ?? new Date().toISOString()) - Date.parse(run.started)) : 0;
+  const renderAttempts=new Map<string,RenderProgressTelemetry>();
+  for(const event of events){
+    try{const render=(JSON.parse(event.details??"{}") as {renderTelemetry?:RenderProgressTelemetry}).renderTelemetry;
+      if(render?.renderId)renderAttempts.set(render.renderId,render);
+    }catch{/* older journal entries can contain non-JSON details */}
+  }
+  const renders=[...renderAttempts.values()];
   const report = {
     version: 1,
     projectId: config.id,
@@ -111,6 +119,12 @@ export function buildProductionReport(options: {config: Config; format: Format; 
     narrationDurationSeconds: options.narrationDurationSeconds ?? null,
     gpuGenerationTimeMs: gpuGenerationMs,
     renderingTimeMs: (stageTimes.preview?.durationMs ?? 0) + (stageTimes.final?.durationMs ?? 0),
+    renderTelemetry: renders.map(({renderId,stage,renderedFrames,totalFrames,outputFrameRate,averageRenderFps,
+      frameRenderingDurationMs,encodingDurationMs,finalizationDurationMs,outputPath,outputSizeBytes,outputDurationSeconds,elapsedMs,encodedFrames,startedAt,updatedAt})=>({renderId,stage,
+      renderedFrames,totalFrames,outputFrameRate,averageRenderFps,frameRenderingDurationMs,encodingDurationMs,
+      finalizationDurationMs,outputPath,outputSizeBytes,outputDurationSeconds,elapsedMs,encodedFrames,startedAt,updatedAt})),
+    renderAttempts:renders.length,
+    qualityControlDurationMs:stageTimes.quality?.durationMs??0,
     errors: events.filter(({event}) => ["Failed", "Retry", "WaitingForConfiguration", "WaitingForAuthorization",
       "WaitingForQuota", "WaitingForProvider"].includes(event)).map(({stage, time, event, message}) => ({stage, time, event, message})),
     retries: events.filter(({event}) => event === "Retry").length + sum(usageRows, "retried"),

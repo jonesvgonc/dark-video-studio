@@ -7,7 +7,7 @@ import { hashFile, probe } from "../io.ts";
 export const visualAssetPolicies = ["ImportedAssetsOnly", "HybridAssets", "GeneratedAssetsOnly"] as const;
 export const visualOrderingStrategies = ["Sequential", "Uniform", "Semantic", "Manual", "Storyboard", "Hybrid"] as const;
 const imageExtensions = new Set([".png", ".jpeg", ".jpg", ".webp", ".bmp", ".tif", ".tiff"]);
-const videoExtensions = new Set([".mp4", ".mov", ".webm"]);
+const videoExtensions = new Set([".mp4", ".mov", ".webm", ".mkv", ".avi", ".m4v"]);
 const visualId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64);
 const visualAssetSchema = z.strictObject({
   id: visualId.optional(), path: z.string().trim().min(1), order: z.number().int().positive().optional(),

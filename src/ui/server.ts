@@ -14,6 +14,8 @@ import { collectRuntimeDiagnostics } from "./runtime-diagnostics.ts";
 import { resolveRuntimePaths, runtimePathEnvironmentSummary } from "../production/phase2/runtime-paths.ts";
 import { ComfyUiLifecycle } from "../production/phase2/comfyui-lifecycle.ts";
 import { ZodError, z } from "zod";
+import type { RenderProgressTelemetry } from "../production/phase2/render-telemetry.ts";
+import {classifyUserError} from "./ui-messages.ts";
 
 const host = "127.0.0.1";
 const port = Number(process.env.DVS_UI_API_PORT ?? 4174);
@@ -22,6 +24,7 @@ const safeMethods = new Set(["GET", "HEAD", "OPTIONS"]);
 const app = createApplicationServices();
 const comfyLifecycle = new ComfyUiLifecycle();
 const clients = new Set<ServerResponse>();
+const activeRenderProgress=new Map<string,Extract<import("../production/phase2/application.ts").ApplicationProgressEvent,{type:"render-progress"}>>();
 const activeBatchRunners=new Set<string>();
 const batchQuotaTimers=new Map<string,NodeJS.Timeout>();
 const activeQuotaRuns=new Set<string>();
@@ -70,6 +73,9 @@ setTimeout(()=>{const listed=app.batches.list().data as {id:string;state:string}
   scheduleJournalQuotaResumes();},0).unref();
 let eventSequence = 0;
 const send = (res: ServerResponse, status: number, data: unknown) => {
+  if(status>=400&&data&&typeof data==="object"&&"error" in data&&typeof data.error==="string"){
+    data={...data,userMessage:classifyUserError(data.error,status)};
+  }
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
   res.end(JSON.stringify(data));
 };
@@ -98,6 +104,7 @@ const server = createServer(async (req, res) => {
     if (method === "GET" && url.pathname === "/api/events") {
       res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
       res.write(`id: ${eventSequence}\nevent: connected\ndata: ${JSON.stringify({ type: "connected", mode: "local" })}\n\n`);
+      for(const event of activeRenderProgress.values())res.write(`id: ${eventSequence}\nevent: render-progress\ndata: ${JSON.stringify(event)}\n\n`);
       clients.add(res);
       const heartbeat = setInterval(() => res.write(": keep-alive\n\n"), 20_000);
       req.on("close", () => { clearInterval(heartbeat); clients.delete(res); });
@@ -356,11 +363,20 @@ const server = createServer(async (req, res) => {
     if (method === "GET" && url.pathname.startsWith("/api/drafts/")) return send(res,200,app.project.drafts.get(url.pathname.slice("/api/drafts/".length)));
     if (method === "POST" && url.pathname === "/api/drafts") {if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});const result=app.project.drafts.save(await readBody(req));return send(res,responseStatus(result.status),result);}
     if (method === "DELETE" && url.pathname.startsWith("/api/drafts/")) {if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});return send(res,200,app.project.drafts.remove(url.pathname.slice("/api/drafts/".length)));}
+    if(method==="POST"&&url.pathname==="/api/local-media/validate"){
+      if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required"});
+      const body=await readBody(req) as {file?:string};
+      if(!body.file)return send(res,400,{error:"Manifest required"});
+      const inspected=app.localFiles.inspect(body.file,"all");
+      if(inspected.status!=="completed")return send(res,422,inspected);
+      const result=app.production.localMedia.validate(body.file);return send(res,responseStatus(result.status),result);
+    }
     if(method==="POST"&&url.pathname==="/api/production/preflight"){
       if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required"});const body=await readBody(req) as {config?:unknown;profileId?:string;outputs?:unknown;inputs?:unknown;format?:"youtube"|"shorts"};
       const pinned=app.productionProfiles.pin(body.config,body.profileId);if(!pinned.data||pinned.status!=="completed")return send(res,422,pinned);const audioResolved=app.audioConfiguration.resolveForProduction(pinned.data);if(!audioResolved.data||audioResolved.status!=="completed")return send(res,422,audioResolved);const checked=app.project.validate(audioResolved.data);if(!checked.data||checked.status!=="completed")return send(res,422,checked);
       if(!Array.isArray(body.outputs)||body.outputs.length===0||body.outputs.some((value)=>!outputTargetSchema.safeParse(value).success))return send(res,400,{error:"Choose at least one supported output target"});
       if(body.format!==undefined&&body.format!=="youtube"&&body.format!=="shorts")return send(res,400,{error:"Unsupported output format"});
+      if(checked.data.localProduction){const inspected=app.production.localMedia.inspectConfig(checked.data.localProduction);if(inspected.status!=="completed")return send(res,422,inspected);}
       const inputs={...((body.inputs??{}) as Record<string,unknown>)};const manualPrompts=typeof inputs.manualVisualPrompts==="string"&&Boolean(inputs.manualVisualPrompts.trim());delete inputs.manualVisualPrompts;
       const pathInputs=["script","audio","storyboard","assets","visualPrompts","visualManifestPath"];
       for(const key of pathInputs)if(typeof inputs[key]==="string"){const kind=key==="audio"?"audio":key==="script"||key==="storyboard"?"script":key==="visualPrompts"?"prompts":"all";const inspected=app.localFiles.inspect(inputs[key] as string,kind);if(inspected.status!=="completed")return send(res,422,inspected);}
@@ -373,6 +389,7 @@ const server = createServer(async (req, res) => {
       if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});
       const body=await readBody(req) as {config?:unknown;profileId?:string;outputs?:unknown;inputs?:Record<string,unknown>;policy?:"save-draft"|"direct-final"|"preview-approval"|"queue";format?:"youtube"|"shorts"};
       const pinned=app.productionProfiles.pin(body.config,body.profileId);if(!pinned.data||pinned.status!=="completed")return send(res,422,pinned);const audioResolved=app.audioConfiguration.resolveForProduction(pinned.data);if(!audioResolved.data||audioResolved.status!=="completed")return send(res,422,audioResolved);const checked=app.project.validate(audioResolved.data);if(!checked.data||checked.status!=="completed")return send(res,422,checked);
+      if(checked.data.localProduction){const inspected=app.production.localMedia.inspectConfig(checked.data.localProduction);if(inspected.status!=="completed")return send(res,422,inspected);}
       if(!Array.isArray(body.outputs)||body.outputs.length===0||body.outputs.some((value)=>!outputTargetSchema.safeParse(value).success))return send(res,400,{error:"Choose at least one supported output target"});
       if(body.format!==undefined&&body.format!=="youtube"&&body.format!=="shorts")return send(res,400,{error:"Unsupported output format"});
       const policy=body.policy??"preview-approval";if(!["save-draft","direct-final","preview-approval","queue"].includes(policy))return send(res,400,{error:"Unsupported production policy"});
@@ -457,10 +474,18 @@ const server = createServer(async (req, res) => {
       const jobs=(batches??[]).flatMap(({id:batchId})=>{const batch=app.batches.get(batchId).data as {jobs?:{id:string;projectId:string;state:string;stageProgress?:unknown;error?:string;startedAt?:string;endedAt?:string;processingMs?:number;outputs:string[]}[]}|undefined;return (batch?.jobs??[]).filter(job=>job.projectId===id).map(job=>({batchId,...job}));});
       const file=resolve(workspace,".studio",id,"phase2","journal.sqlite");let runs:unknown[]=[];
       if(statSync(resolve(workspace,".studio",id),{throwIfNoEntry:false})?.isDirectory()&&statSync(file,{throwIfNoEntry:false})?.isFile()){
-        const db=new DatabaseSync(file,{readOnly:true});try{const runRows=db.prepare("SELECT id,target,format,state,started,ended,paused FROM runs ORDER BY rowid DESC LIMIT 30").all() as {id:string;target:string;format:string;state:string;started:string;ended?:string;paused:number}[];
-          runs=runRows.map(run=>({id:run.id,target:run.target,format:run.format,state:run.state,started:run.started,ended:run.ended,paused:Boolean(run.paused),
-            stages:(db.prepare("SELECT stage,state,attempt,message,updated FROM executions WHERE run=? ORDER BY rowid").all(run.id) as {stage:string;state:string;attempt:number;message?:string;updated?:string}[]).map(stage=>({...stage,message:stage.message?.replace(/(api[_ -]?key|authorization|bearer)\s*[:=]?\s*[^\s,;]+/giu,"$1 [redacted]")})),
-            events:(db.prepare("SELECT time,stage,event,message FROM events WHERE run=? ORDER BY id DESC LIMIT 100").all(run.id) as {time:string;stage?:string;event:string;message?:string}[]).map(event=>({...event,message:event.message?.replace(/(api[_ -]?key|authorization|bearer)\s*[:=]?\s*[^\s,;]+/giu,"$1 [redacted]")}))}));
+        const db=new DatabaseSync(file,{readOnly:true});try{
+          const tableNames=new Set((db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as {name:string}[]).map(({name})=>name));
+          const runRows=db.prepare("SELECT id,target,format,state,started,ended,paused FROM runs ORDER BY rowid DESC LIMIT 30").all() as {id:string;target:string;format:string;state:string;started:string;ended?:string;paused:number}[];
+          runs=runRows.map(run=>{
+            const renderRows=tableNames.has("render_progress")?db.prepare("SELECT stage,updated,details FROM render_progress WHERE run=? ORDER BY updated DESC").all(run.id) as {stage:string;updated:string;details:string}[]:[];
+            const renderProgress=renderRows.flatMap(({details})=>{try{const value=JSON.parse(details) as RenderProgressTelemetry;return value&&typeof value==="object"?[value]:[];}catch{return[];}});
+            const eventRows=db.prepare("SELECT time,stage,event,message,details FROM events WHERE run=? ORDER BY id DESC LIMIT 100").all(run.id) as {time:string;stage?:string;event:string;message?:string;details?:string}[];
+            const events=eventRows.map(event=>{let renderTelemetry:RenderProgressTelemetry|undefined;try{const details=event.details?JSON.parse(event.details) as {renderTelemetry?:RenderProgressTelemetry}:undefined;renderTelemetry=details?.renderTelemetry;}catch{/* legacy event details may not be JSON */}
+              return {time:event.time,stage:event.stage,event:event.event,message:event.message?.replace(/(api[_ -]?key|authorization|bearer)\s*[:=]?\s*[^\s,;]+/giu,"$1 [redacted]"),...(renderTelemetry?{renderTelemetry}:{})};});
+            return {id:run.id,target:run.target,format:run.format,state:run.state,started:run.started,ended:run.ended,paused:Boolean(run.paused),
+              stages:(db.prepare("SELECT stage,state,attempt,message,updated FROM executions WHERE run=? ORDER BY rowid").all(run.id) as {stage:string;state:string;attempt:number;message?:string;updated?:string}[]).map(stage=>({...stage,message:stage.message?.replace(/(api[_ -]?key|authorization|bearer)\s*[:=]?\s*[^\s,;]+/giu,"$1 [redacted]")})),events,renderProgress};
+          });
         }finally{db.close();}
       }
       return send(res,200,{data:{runs,jobs}});
@@ -499,6 +524,10 @@ const server = createServer(async (req, res) => {
 });
 
 app.subscribe((event) => {
+  if(event.type==="render-progress"){
+    if(["completed","failed","cancelled"].includes(event.telemetry.stage))activeRenderProgress.delete(event.telemetry.renderId);
+    else activeRenderProgress.set(event.telemetry.renderId,event);
+  }
   const id=++eventSequence;
   for (const client of clients) client.write(`id: ${id}\nevent: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
 });

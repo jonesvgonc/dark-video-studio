@@ -10,6 +10,7 @@ import { llmTasks } from "./llm-routing.ts";
 import { audioProcessingPresetNames, narrationProcessingOptionsSchema, resolveNarrationProcessingPreset } from "./narration-post-processor.ts";
 import { resolveVideoTemplate, resolveVideoTemplateWithOverrides } from "./video-templates.ts";
 import { visualAssetPolicies, visualOrderingStrategies } from "./visual-assets.ts";
+import { localProductionSchema } from "./media-direction.ts";
 
 export const safeId = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(64);
 const modelId = z.string().trim().min(1).max(180).regex(/^~?[A-Za-z0-9][A-Za-z0-9._:/-]*$/);
@@ -85,6 +86,7 @@ const scene = z.strictObject({
   pexels: z.partialRecord(pexelsSelection.shape.format, pexelsSelection.shape.candidate).optional(),
 });
 export const configSchema = z.strictObject({
+  localProduction:localProductionSchema.optional(),
   id: safeId, topic: z.string().trim().min(3).max(110), language: lang.default("pt"),
   productionProfile: z.strictObject({id:safeId,version:z.number().int().positive(),snapshot:z.record(z.string(),z.unknown())}).optional(),
   projectOverrides: z.record(z.string(),z.unknown()).default({}),
@@ -208,6 +210,13 @@ export function createProject(raw: unknown, configDirectory: string) {
     else if (!customVoiceBridge("kokoro") && neuralStatus("kokoro", config).available) config.providers.tts = "kokoro";
   }
   config.catalog = resolve(configDirectory, config.catalog);
+  if(config.localProduction){
+    const p=config.localProduction;
+    p.clips=p.clips.map(c=>({...c,path:resolve(configDirectory,c.path)}));
+    if(p.mode==="presenter"){p.presenter=resolve(configDirectory,p.presenter);if(p.externalAudio)p.externalAudio=resolve(configDirectory,p.externalAudio);if(p.script)p.script=resolve(configDirectory,p.script);if(p.subtitles)p.subtitles=resolve(configDirectory,p.subtitles);}
+    else if(p.mode==="mixed-continuous"){p.narration=resolve(configDirectory,p.narration);if(p.subtitles)p.subtitles=resolve(configDirectory,p.subtitles);}
+    else if(p.mode==="mixed-segmented"){p.narrations=p.narrations.map(path=>resolve(configDirectory,path));if(p.subtitles)p.subtitles=resolve(configDirectory,p.subtitles);}
+  }
   for (const key of ["script", "narrationAudio", "storyboard", "visualAssets", "visualManifest"] as const) {
     const input = config.inputs[key];
     if (input) config.inputs[key] = resolve(configDirectory, input);

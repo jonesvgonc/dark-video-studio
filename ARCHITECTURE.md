@@ -1,5 +1,9 @@
 # Architecture
 
+## Interface localization
+
+The React shell stores its interface locale in the existing general settings independently of project content language. UI resources and presentation helpers live in `src/ui`. API responses can carry stable user-message codes. See [the localization guide](INTERNATIONALIZATION_GUIDE.md) for contribution guidance and limitations.
+
 ## Phase 3.10 free cloud LLM adapters
 
 Groq and OpenRouter implement the existing `Llm` interface in `src/production/phase2/cloud-llm.ts`; they do not add a second pipeline or scheduler. Catalog discovery calls each provider's documented model endpoint only on explicit CLI/UI action and before an uncached generation. The request path rejects models absent from the live catalog. OpenRouter must be a pinned `:free` model with both catalog prices exactly zero. Groq requires owner-confirmed account status, exact model allowlisting and explicit account limits. Both also require exact commercial-use approval. Secret values are read from environment or protected Windows Credential Manager and never returned to the UI.
@@ -223,6 +227,10 @@ Changing visual inputs/order invalidates visual mappings, timeline and renders o
 The Python Faster Whisper bridge forces UTF-8 on standard input/output/error because the Node parent decodes its JSON stream as UTF-8 on Windows. Local ASR profiles select beam sizes; model, device, compute type and profile are included in transcription checkpoint inputs. Transcript QC rejects replacement characters, bad controls, bidi/invisible characters, suspected mojibake and invalid word timings; irreversible text loss is repaired by local retranscription from the recorded audio, never by guessing the missing character.
 
 `subtitle-quality.ts` normalizes output text to NFC, groups actual word timestamps by sentence/pacing, wraps lines to a versioned preset's bounds and reports cue timing, reading speed and gaps. SQLite stores immutable preset versions; projects pin the selected preset ID/version. The Remotion composition uses only installed system fonts with a deterministic local fallback stack and respects preset line, safe margin, position, color, outline, size and word highlight settings. Subtitle-only repair writes a separate revision of transcript/SRT/VTT/report and retains previous output hashes; it does not call LLM/TTS/ComfyUI or render the whole video.
+## Render progress telemetry
+
+The existing Remotion output service publishes measured frame and encoding progress through the production runner and SSE. SQLite stores throttled snapshots and the event history per run. See [RENDER_PROGRESS_TELEMETRY.md](RENDER_PROGRESS_TELEMETRY.md) for timing, recovery, and validation details.
+
 # Authorized direct-final rendering
 
 Rendering remains approval-gated by default. A project can record an explicit one-off `authorized-direct-final` mode (CLI: `--direct-final-authorized`) to omit preview and human render approval. This mode still runs pre-render and post-render QC and persists the authorization in that project's config. For imported recordings whose decoded peak reaches full scale, final MP4 muxing applies fixed gain attenuation to configured true-peak headroom; it does not compress, time-stretch, trim pauses, or modify the original file.
@@ -331,3 +339,6 @@ The Configuration Center's remote diagnostics action requires explicit, unchecke
 ## Phase 3.9 integration status
 
 The UI remains a client of the existing typed application services and local SQLite-backed production graph. Phase 3.9 adds route aliases and release-readiness auditing; it does not introduce a second production scheduler. The route, task, evidence and release gate state is tracked in [PHASE_3_9_TASK_MATRIX.md](PHASE_3_9_TASK_MATRIX.md). Several P1 mode, recovery, security and artifact scenarios remain unvalidated, so this architecture note does not imply Beta readiness.
+# Local mixed media and presenter foundation
+
+Local production manifests select the shared `local-media` stage in the existing graph. It validates and caches derivatives, resolves frame-based scene and presentation tracks, and builds an FFmpeg mix. The normal timeline, composition, preview, quality and approval stages remain in use. Input hashes and direction settings participate in checkpoint fingerprints. The renderer reads only explicitly authored presentation text, with subtitle policy managed separately. See [the presenter foundation](PRESENTER_STUDIO_FOUNDATION.md) and [the manifest reference](MEDIA_MANIFEST_REFERENCE.md).

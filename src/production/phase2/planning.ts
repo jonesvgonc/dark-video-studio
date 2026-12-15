@@ -148,10 +148,22 @@ export function planProduction(config: Config, requested: OutputTarget[], rawInp
     visited.add(stage);
     requiredStages.push(stage);
   };
-  for (const target of targets) visit(targetStage[target]);
+  const localStages:Stage[]=["initialize","local-media","timeline","composition"];
+  if(config.localProduction){
+    for(const target of targets){
+      if(target==="preview-video")localStages.push("preview");
+      else if(target==="final-video")localStages.push("quality",...(config.renderAuthorization==="approval-required"?["approval" as const]:[]),"final");
+      else throw new Error("Local mixed-media and presenter projects currently support preview-video and final-video targets");
+    }
+    requiredStages.push(...new Set(localStages));
+  }else for (const target of targets) visit(targetStage[target]);
   for (const [key, path] of inputFiles) if (path && !validInput(path)) missingDependencies.push(`${key} input is unavailable`);
   if (!config.topic.trim() && !allInputs.script && !allInputs.audio) missingDependencies.push("A topic, script or narration audio is required");
   const requiredProviders = [...new Set(requiredStages.flatMap((stage) => targetProviders[stage]?.(planningConfig, {...allInputs,...inputs}) ?? []))];
+  if(config.localProduction){
+    requiredProviders.push("FFmpeg","FFprobe","Remotion");
+    if(config.localProduction.mode==="images-to-video")requiredProviders.push(config.providers.llm,config.providers.tts);
+  }
   let measuredAudioSeconds: number | undefined;
   if (allInputs.audio && existsSync(allInputs.audio)) {
     try { measuredAudioSeconds = Number(probe(allInputs.audio).format?.duration); } catch { /* the audio-import stage will report FFprobe errors */ }
@@ -169,6 +181,10 @@ export function planProduction(config: Config, requested: OutputTarget[], rawInp
     const previous = requests.get(key);
     requests.set(key, {provider, operation, requests: (previous?.requests ?? 0) + count, basis});
   };
+  if(config.localProduction?.mode==="images-to-video"){
+    if(["gemini","groq","openrouter"].includes(config.providers.llm))addRequest(config.providers.llm,"image-driven-script",1,"one structured script request before caching");
+    if(config.providers.tts==="gemini")addRequest("google-gemini-tts","narration-blocks",Math.max(1,Math.ceil(config.duration/(config.providers.googleTts.blockDurationSeconds??120))),"estimate based on configured duration");
+  }
   if (requiredStages.includes("script") && !allInputs.script && !allInputs.audio && config.providers.llm === "gemini") {
     addRequest("google-gemini", "script-generation", 1, "one structured script request; research facts remain source-validated");
   }

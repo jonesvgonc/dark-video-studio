@@ -12,6 +12,19 @@ import { resolveTemplate } from "./script-templates.ts";
 import { audioProcessingPresetNames, resolveNarrationProcessingPreset } from "./narration-post-processor.ts";
 import { resolveVideoTemplate } from "./video-templates.ts";
 import { ProductionProfileStore, applyProductionProfile } from "./production-profiles.ts";
+import type { RenderProgressTelemetry } from "./render-telemetry.ts";
+import { resolve } from "node:path";
+import type { LocalProduction } from "./media-direction.ts";
+
+export function resolveBatchMediaPaths(p:LocalProduction,base:string):LocalProduction {
+  const clips=p.clips.map(c=>({...c,path:resolve(base,c.path)}));
+  if(p.mode==="presenter")return {...p,clips,presenter:resolve(base,p.presenter),
+    ...(p.externalAudio?{externalAudio:resolve(base,p.externalAudio)}:{}),...(p.script?{script:resolve(base,p.script)}:{}),
+    ...(p.subtitles?{subtitles:resolve(base,p.subtitles)}:{})};
+  if(p.mode==="mixed-continuous")return {...p,clips,narration:resolve(base,p.narration),...(p.subtitles?{subtitles:resolve(base,p.subtitles)}:{})};
+  if(p.mode==="mixed-segmented")return {...p,clips,narrations:p.narrations.map(path=>resolve(base,path)),...(p.subtitles?{subtitles:resolve(base,p.subtitles)}:{})};
+  return {...p,clips:p.clips.map(c=>({...c,path:resolve(base,c.path)}))};
+}
 
 export const batchStates = ["Pending", "Ready", "Running", "WaitingForConfiguration", "WaitingForAuthorization",
   "WaitingForQuota", "WaitingForProvider", "AwaitingApproval", "Completed", "Failed", "Paused", "Cancelled"] as const;
@@ -96,7 +109,7 @@ export type BatchJob = {id: string; batchId: string; projectId: string; topic: s
   completedOutputs:OutputTarget[]; state: BatchState; config: Config; input: {script?: string; audio?: string;visualPrompts?:string}; error?: string; createdAt: string; updatedAt: string;
   startedAt?: string; endedAt?: string; processingMs:number; attempts: number; fingerprint: string;
   nextAvailableAt?: string;
-  progress?: {stage: string; state: string; progress?: number; message?: string; updatedAt: string}};
+  progress?: {stage: string; state: string; progress?: number; message?: string; telemetry?:RenderProgressTelemetry;updatedAt: string}};
 
 function csvRows(text: string) {
   const rows: string[][] = []; let row: string[] = []; let field = ""; let quoted = false;
@@ -331,10 +344,10 @@ export class BatchStore {
   }
   private paused(id:string){return Boolean((this.db.prepare("SELECT paused FROM batches WHERE id=?").get(id) as {paused:number}).paused);}
   setWorkerPid(batch:string,id:string,pid:number){this.db.prepare("UPDATE batch_jobs SET worker_pid=? WHERE batch_id=? AND id=? AND state='Running'").run(pid,batch,id);}
-  setProgress(batch:string,id:string,event:{stage:string;state:string;progress?:number;message?:string}){
+  setProgress(batch:string,id:string,event:{stage:string;state:string;progress?:number;message?:string;telemetry?:RenderProgressTelemetry}){
     const progress={stage:event.stage.slice(0,80),state:event.state.slice(0,40),
       ...(typeof event.progress==="number"&&Number.isFinite(event.progress)?{progress:Math.max(0,Math.min(1,event.progress))}:{}),
-      ...(event.message?{message:event.message.slice(0,240)}:{}),updatedAt:new Date().toISOString()};
+      ...(event.message?{message:event.message.slice(0,240)}:{}),...(event.telemetry?{telemetry:event.telemetry}:{}),updatedAt:new Date().toISOString()};
     this.db.prepare("UPDATE batch_jobs SET stage_progress=?,updated_at=? WHERE batch_id=? AND id=?").run(JSON.stringify(progress),progress.updatedAt,batch,id);
     this.event(batch,id,"StageProgress",progress);
     return progress;

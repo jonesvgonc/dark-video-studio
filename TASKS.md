@@ -1,5 +1,20 @@
 # MVP tasks
 
+## Phase 3.10.2 — Internationalization
+
+- [x] Add independent persistent interface locale and four selectable languages.
+- [x] Add translation resources, focused tests and a local browser review gallery.
+- [ ] Complete dynamic validation and notification localization, review remaining hardcoded text and resolve the full-suite fixture failures.
+- [ ] Review linguistic quality and safely deploy the verified application. See [the task matrix](PHASE_3_10_2_TASK_MATRIX.md).
+
+## Render progress telemetry
+
+- [x] Instrument the existing Remotion renderer and persist throttled progress per run.
+- [x] Expose live telemetry to the UI, queue and project monitor; add unit tests.
+- [x] Validate local 1080p renders at 30 and 24 FPS using deterministic fixtures.
+- [ ] Complete full regression acceptance: the current checkout lacks the ignored `projects/research-catalog.json` and `projects/brazil-wwii*.json` fixtures required by existing tests.
+- [ ] Validate deployment against a running production when safe to restart the local service.
+
 ## Phase 3.10 — Free LLM Providers and Intelligent Routing (in progress)
 
 - [x] Add Groq/OpenRouter official catalog and chat adapters behind the existing LLM interface.
@@ -393,3 +408,9 @@ Details: [PHASE_3_10_TASK_MATRIX.md](PHASE_3_10_TASK_MATRIX.md). No Phase 4 work
 - [ ] Implement and validate compatible image refinement and finalized model-specific quality presets.
 
 Details: [PHASE_3_10_1_TASK_MATRIX.md](PHASE_3_10_1_TASK_MATRIX.md). Do not mark this milestone complete before its pending gates pass.
+# Local media validation and acceptance
+
+- [x] Implement clean output with explicit audience text and independent subtitles.
+- [x] Render local mixed continuous, segmented, image-driven and presenter validation videos.
+- [ ] Complete outstanding coverage and owner acceptance listed in [3.10.3](PHASE_3_10_3_TASK_MATRIX.md) and [3.10.4.1](PHASE_3_10_4_1_TASK_MATRIX.md).
+- [ ] Restore private research catalogs in the test environment to rerun the full regression suite.

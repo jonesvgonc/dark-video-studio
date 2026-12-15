@@ -1,5 +1,7 @@
 # Dark Video Studio
 
+- Use semantic English translation keys for every new user-facing string and provide en-US, pt-BR, es-ES and fr-FR values. Run `npm run i18n:check` and review layouts after UI changes. Keep production content and identifiers independent of interface locale. See [the localization guide](INTERNATIONALIZATION_GUIDE.md).
+
 - Use Node.js 24+, TypeScript, React, Remotion, FFmpeg and local SQLite.
 - Read the relevant Remotion skills in `.agents/skills` before editing compositions.
 - Preserve reviewed source URLs and claim references throughout the workflow.
@@ -31,3 +33,6 @@ Read project run state from the existing journal and queue state from `BatchStor
 ## Phase 3.8.1 completion gate
 
 Use [PHASE_3_8_1_TASK_MATRIX.md](PHASE_3_8_1_TASK_MATRIX.md) and [PHASE_3_8_1_STATUS.md](PHASE_3_8_1_STATUS.md) as the Phase 3.8.1 acceptance evidence. Phase 3.8.1 is accepted with deferred external validation and Phase 3.9 is authorized/in progress. Use [PHASE_3_9_TASK_MATRIX.md](PHASE_3_9_TASK_MATRIX.md) for current global reconciliation. Never create final renders for jobs in `AwaitingApproval`; keep technical validation, live-provider checks, billing evidence and owner approvals distinct in reports.
+# Local media and presentation boundaries
+
+Keep imported media immutable. Use the shared production graph and composition for local media. Treat internal scene metadata as editor-only. Preserve explicit approval gates and free-tier policies. Do not call external providers for imported-only production or run paid validation. Record actual render evidence and leave owner acceptance pending until explicitly given.

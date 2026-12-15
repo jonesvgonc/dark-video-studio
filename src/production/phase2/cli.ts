@@ -24,11 +24,14 @@ import { writeProductionReport } from "./production-report.ts";
 import { availableArtifactTypes, importUserArtifact, syncProjectArtifacts } from "./artifacts.ts";
 import { outputStage, outputTargetSchema, productionInputsSchema } from "./planning.ts";
 import { presetTemplates, resolveTemplate, ScriptTemplateStore } from "./script-templates.ts";
-import { BatchStore, batchDefaultsSchema, batchItemSchema, batchFingerprint, newBatchId, parseBatchInput, resolveBatchConfig } from "./batch.ts";
+import { BatchStore, batchDefaultsSchema, batchItemSchema, batchFingerprint, newBatchId, parseBatchInput, resolveBatchConfig, resolveBatchMediaPaths } from "./batch.ts";
 import { createApplicationServices, type AudioBatchInput } from "./application.ts";
 import { resolveVideoTemplate, videoTemplatePresets } from "./video-templates.ts";
 import { resolveNarrationProcessingPreset } from "./narration-post-processor.ts";
 import { cloudCredentialStatus, discoverCloudModels, LocalLlmQuotaLedger, type CloudLlmProvider } from "./cloud-llm.ts";
+import { inspectMediaSequence, inspectLocalProduction, resolveLocalProductionFile, saveDirectionRevision } from "./local-media-import.ts";
+import { discoverLocalMediaBatch } from "./batch-local-media.ts";
+import { directionSchema } from "./media-direction.ts";
 
 function updateStoredProductionReport(projectId: string, patch: Record<string, unknown>) {
   const file = join(workspace, "out", projectId, "phase2", "youtube", "production-report.json");
@@ -58,7 +61,7 @@ function configureProjectTemplate(config: ReturnType<typeof getConfig>, values: 
 }
 
 export function isPhase2(args: string[]) {
-  return ["project", "pipeline", "stage", "scene", "stock", "providers", "tts", "audio", "google", "llm", "production", "template", "video-template", "batch", "visual-assets","visual-prompts","visual-lab","subtitles","subtitle-presets"].includes(args[0]) ||
+  return ["project", "pipeline", "stage", "scene", "stock", "providers", "tts", "audio", "google", "llm", "production", "template", "video-template", "batch", "visual-assets","visual-prompts","visual-lab","subtitles","subtitle-presets","local-media"].includes(args[0]) ||
     (args[0] === "render" && ["preview", "final"].includes(args[1]));
 }
 
@@ -75,7 +78,8 @@ const commands: Record<string, string[]> = {
   google: ["quota", "models", "usage", "queue", "config", "smoke", "billing"],
   llm: ["models", "quota", "config"],
   production: ["plan", "run", "resume"],
-  batch: ["create", "import", "import-audio", "plan-audio", "import-projects", "plan-projects", "list", "plan", "run", "pause", "resume", "cancel", "status", "retry-failed", "report", "approve"],
+  "local-media":["validate","plan","run","sequence","direction-import","direction-export"],
+    batch: ["create", "import", "import-local-media", "import-audio", "plan-audio", "import-projects", "plan-projects", "list", "plan", "run", "pause", "resume", "cancel", "status", "retry-failed", "report", "approve"],
   template: ["create", "list", "show", "update", "duplicate", "delete", "import", "export", "validate"],
   "video-template": ["create", "list", "show", "update", "duplicate", "delete", "import", "export", "validate"],
   "visual-assets":["validate","import","replace","show","analyze","export-timeline"],
@@ -192,6 +196,7 @@ export async function phaseMain(args: string[]) {
     allowPositionals: true,
     options: {
       project: { type: "string" }, config: { type: "string" }, topic: { type: "string" },
+      "local-media-file":{type:"string"},
       batch: {type: "string"}, job: {type: "string"}, defaults: {type: "string"}, policy: {type: "string"},
       "max-concurrent": {type: "string"}, priority: {type: "string"},
       model: { type: "string" }, checkpoint: { type: "string" },
@@ -231,6 +236,31 @@ export async function phaseMain(args: string[]) {
       requests: { type: "string" }, tokens: { type: "string" }, at: { type: "string" },
     },
   });
+  if(positionals[0]==="local-media"){
+    const action=positionals[1];
+    if(action==="batch-plan"){if(!values.directory)throw new Error("Pass --directory with project directories");
+      const batch=discoverLocalMediaBatch(resolve(values.directory));print(batch);if(batch.errors.length)process.exitCode=1;return;}
+    if(action==="direction-import"){
+      if(!values.file||!values.project)throw new Error("Pass --file and --project");
+      print(saveDirectionRevision(safeId.parse(values.project),readJson(resolve(values.file))));return;
+    }
+    if(action==="direction-export"){
+      if(!values.file||!values.output)throw new Error("Pass --file with a direction revision and --output");
+      const revision=readJson(resolve(values.file)) as {direction:unknown};
+      writeJson(resolve(values.output),directionSchema.parse(revision.direction));print({file:resolve(values.output)});return;
+    }
+    if(action==="sequence"){if(!values.directory)throw new Error("Pass --directory with the media directory");print(inspectMediaSequence(values.directory));return;}
+    if(!values.file)throw new Error("Pass --file with a local media production JSON manifest");
+    const localProduction=resolveLocalProductionFile(values.file);
+    if(action==="validate"||action==="plan"){print(inspectLocalProduction(localProduction));return;}
+    inspectLocalProduction(localProduction);
+    if(action!=="run")throw new Error("Use local-media validate, plan or run");
+    const id=safeId.parse(values.project);const topic=values.topic??id;
+    if(!existsSync(configPath(id)))createProject({id,topic,localProduction,visualSource:{policy:"ImportedAssetsOnly"}},process.cwd());
+    else throw new Error("Project already exists; use production resume or update its configuration explicitly");
+    const config=getConfig(id);const result=await app.production.runStage(config,(values.format??"youtube") as Format,"preview");
+    print(result);if(result.status==="failed"||result.status==="blocked")process.exitCode=1;return;
+  }
   const [category, action, operand] = positionals;
   if (values.progress) app.subscribe((event) => console.error(JSON.stringify(event)));
   if (!action || values.help) { explain(); return; }
@@ -335,11 +365,16 @@ export async function phaseMain(args: string[]) {
         }
         return;
       }
-      if(command==="batch create"||command==="batch import"){
+      if(command==="batch create"||command==="batch import"||command==="batch import-local-media"){
         const fileValue=values.file;
-        if(!fileValue&&!values.text)throw new Error("batch create requires --file <ideas.txt|items.csv|items.json> or --text");
+        if(command==="batch import-local-media"&&!values.directory)throw new Error("Pass --directory with project directories");
+        if(command!=="batch import-local-media"&&!fileValue&&!values.text)throw new Error("batch create requires --file <ideas.txt|items.csv|items.json> or --text");
         const source=fileValue?resolve(fileValue):undefined;
-        const document=parseBatchInput(source?readFileSync(source,"utf8"):String(values.text),source?basename(source):"ideas.txt");
+        const discovered=command==="batch import-local-media"?discoverLocalMediaBatch(resolve(values.directory!)):undefined;
+        if(discovered?.errors.length)console.warn(JSON.stringify(discovered.errors));
+        if(discovered&&!discovered.items.length)throw new Error("No valid local media projects found");
+        const document:{items:unknown[];defaults?:unknown}=discovered?{items:discovered.items}:
+          parseBatchInput(source?readFileSync(source,"utf8"):String(values.text),source?basename(source):"ideas.txt");
         const defaultsRaw=z.record(z.string(),z.unknown()).parse(values.defaults?readJson(resolve(values.defaults)):document.defaults ?? {});
         if(defaultsRaw.resolution&&!defaultsRaw.format)defaultsRaw.format=defaultsRaw.resolution;
         const defaults=batchDefaultsSchema.parse({...defaultsRaw,...(values.policy?{policy:values.policy}:{}),
@@ -377,6 +412,8 @@ export async function phaseMain(args: string[]) {
               ...(defaults.fps?{fps:defaults.fps}:{})});
           }
           const resolved=resolveBatchConfig(base,item,defaults);
+          if(resolved.localProduction){resolved.localProduction=resolveBatchMediaPaths(resolved.localProduction,source?dirname(source):workspace);
+            inspectLocalProduction(resolved.localProduction,resolved.fps);}
           if(input.visualPrompts)resolved.inputs.visualPrompts=input.visualPrompts;
           const jobId=`job-${randomUUID().slice(0,12)}`;
           const signature=batchFingerprint({topic:resolved.topic,outputs,format:item.format??defaults.format,

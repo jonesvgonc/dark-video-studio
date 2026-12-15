@@ -25,7 +25,7 @@ const registryPath = (id: string) => join(projectState(id), "artifact-registry.j
 const safeExtension = (file: string, type: ArtifactType) => {
   const extension = extname(file).toLocaleLowerCase();
   const allowed: Record<ArtifactType, string[]> = {
-    research: [".json"], script: [".md", ".txt", ".json"], timeline: [".json"],
+    research: [".json"], script: [".md", ".txt", ".json", ".docx", ".srt"], timeline: [".json"],
     "source-audio": [".wav", ".mp3", ".m4a", ".aac", ".ogg", ".flac"],
     "narration-audio": [".wav"], "audio-import": [".json"],
     transcription: [".json", ".srt", ".vtt"], "audio-alignment": [".json"],

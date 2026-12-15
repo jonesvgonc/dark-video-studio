@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { copyFileSync, existsSync, linkSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
@@ -13,6 +13,7 @@ import type { Config } from "./config.ts";
 import { detectAudio, type Speech } from "./media.ts";
 import type { Research } from "./research.ts";
 import { AwaitingApproval, type Controls } from "./runner.ts";
+import { classifyRenderError, RenderTelemetryTracker, type RenderProgressTelemetry } from "./render-telemetry.ts";
 
 const require = createRequire(import.meta.url);
 const remotionCli = join(dirname(require.resolve("@remotion/cli/package.json")), "remotion-cli.js");
@@ -125,6 +126,78 @@ async function renderFile(file: string, args: (temp: string) => string[], contro
   }
 }
 
+async function renderRemotionVideo(options:{output:string;compositionId:string;propsFile:string;publicDir:string;scale:number;crf:number;
+  projectId:string;productionId:string;renderId:string},controls:Controls){
+  const {bundle}=await import("@remotion/bundler");
+  const {renderMedia,selectComposition,makeCancelSignal}=await import("@remotion/renderer");
+  controls.signal.throwIfAborted();
+  const renderRoot=isolatedRemotionRoot();
+  const bundleDir=join(dirname(options.output),".remotion-bundle-"+randomUUID());
+  const props=JSON.parse(readFileSync(options.propsFile,"utf8")) as Record<string,unknown>;
+  const startedAt=new Date().toISOString();
+  const lifecycle=(stage:RenderProgressTelemetry["stage"]):RenderProgressTelemetry=>({projectId:options.projectId,productionId:options.productionId,
+    renderId:options.renderId,stage,renderedFrames:0,totalFrames:0,remainingFrames:0,progressPercentage:0,outputFrameRate:0,
+    averageRenderFps:null,recentRenderFps:null,elapsedMs:Date.now()-Date.parse(startedAt),estimatedRemainingMs:null,startedAt,updatedAt:new Date().toISOString()});
+  const emit=(stage:RenderProgressTelemetry["stage"],telemetry?:RenderProgressTelemetry,message?:string)=>{
+    const progress=telemetry?`Rendering frames: ${telemetry.renderedFrames.toLocaleString("en-US")} / ${telemetry.totalFrames.toLocaleString("en-US")} (${telemetry.progressPercentage.toFixed(2)}%)${telemetry.recentRenderFps===null?" | ETA: Calculating...":` | ${telemetry.recentRenderFps.toFixed(1)} FPS | ETA: ${telemetry.estimatedRemainingMs===null?"Calculating...":Math.ceil(telemetry.estimatedRemainingMs/1000)+"s"}`}`:undefined;
+    controls.report(message??progress??`Render ${stage}`,
+      telemetry?{renderTelemetry:{...telemetry,stage},...(message?{message}:{})}:{renderLifecycle:stage,projectId:options.projectId,productionId:options.productionId,renderId:options.renderId,startedAt,updatedAt:new Date().toISOString()});
+  };
+  const cancel=makeCancelSignal();
+  const cancelRender=()=>cancel.cancel();
+  controls.signal.addEventListener("abort",cancelRender,{once:true});
+  let telemetry:RenderProgressTelemetry|undefined;
+  let lastRenderProgress={renderedFrames:0,encodedFrames:0,stitchStage:undefined as "encoding"|"muxing"|undefined};
+  let lastUiProgressAt=0;
+  let stallTimer:NodeJS.Timeout|undefined;
+  try{
+    emit("bundling",lifecycle("bundling"),"Bundling Remotion composition");
+    const serveUrl=await bundle({entryPoint:join(renderRoot,"src","index.ts"),outDir:bundleDir,rootDir:renderRoot,
+      publicDir:options.publicDir,enableCaching:true,webpackOverride:(configuration)=>configuration});
+    controls.signal.throwIfAborted();
+    const composition=await selectComposition({serveUrl,id:options.compositionId,inputProps:props,
+      ...(remotionBrowserArguments()[0]?{browserExecutable:remotionBrowserArguments()[0]!.replace(/^--browser-executable=/u,"")}:{})});
+    const totalFrames=composition.durationInFrames;
+    if(!Number.isSafeInteger(totalFrames)||totalFrames<=0)throw new Error("Remotion resolved an invalid composition duration in frames");
+    const tracker=new RenderTelemetryTracker({projectId:options.projectId,productionId:options.productionId,renderId:options.renderId,
+      outputFrameRate:composition.fps,speedWindowMs:Number(process.env.DVS_RENDER_SPEED_WINDOW_MS??10000),
+      stallWarningMs:Number(process.env.DVS_RENDER_STALL_WARNING_MS??60000)});
+    emit("rendering",tracker.update({renderedFrames:0,totalFrames,now:Date.now()}),"Frame rendering started");
+    stallTimer=setInterval(()=>{
+      if(controls.signal.aborted||!telemetry)return;
+      telemetry=tracker.update({renderedFrames:lastRenderProgress.renderedFrames,totalFrames,encodedFrames:lastRenderProgress.encodedFrames,stitchStage:lastRenderProgress.stitchStage,now:Date.now()});
+      const now=Date.now();if(now-lastUiProgressAt>=900){lastUiProgressAt=now;emit(telemetry.stage,telemetry,telemetry.stallWarningMs!==undefined?"Render progress stalled":"Rendering frames");}
+    },1000);
+    await renderMedia({composition,serveUrl,outputLocation:options.output,codec:"h264",audioCodec:"aac",crf:options.crf,
+      ...(remotionBrowserArguments()[0]?{browserExecutable:remotionBrowserArguments()[0]!.replace(/^--browser-executable=/u,"")} : {}),
+      scale:options.scale,concurrency:3,overwrite:true,isProduction:options.scale===1,logLevel:"error",inputProps:props,
+      cancelSignal:cancel.cancelSignal,
+      onProgress:(progress)=>{
+        if(controls.signal.aborted)return;
+        lastRenderProgress={renderedFrames:progress.renderedFrames,encodedFrames:progress.encodedFrames,stitchStage:progress.stitchStage};
+        telemetry=tracker.update({renderedFrames:progress.renderedFrames,totalFrames,encodedFrames:progress.encodedFrames,stitchStage:progress.stitchStage});
+        const now=Date.now();if(now-lastUiProgressAt<900)return;
+        lastUiProgressAt=now;
+        emit(telemetry.stage,telemetry);
+      }});
+    controls.signal.throwIfAborted();
+    const doneAt=Date.now();
+    const completed=tracker.update({...lastRenderProgress,totalFrames,now:doneAt});
+    if(completed.renderedFrames!==totalFrames)throw new Error("Remotion finished without reporting all rendered frames");
+    emit("finalizing",{...completed,stage:"finalizing",estimatedRemainingMs:0},"Frame rendering and encoding completed; finalizing output");
+    return completed;
+  }catch(error){
+    const stage=controls.signal.aborted||classifyRenderError(error)==="cancelled"?"cancelled":"failed";
+    if(telemetry)emit(stage,{...telemetry,stage,updatedAt:new Date().toISOString()},stage==="cancelled"?"Rendering cancelled":"Rendering failed");
+    else emit(stage,lifecycle(stage),stage==="cancelled"?"Rendering cancelled":"Rendering failed");
+    throw error;
+  }finally{
+    if(stallTimer)clearInterval(stallTimer);
+    controls.signal.removeEventListener("abort",cancelRender);
+    rmSync(bundleDir,{recursive:true,force:true});
+  }
+}
+
 function props(directory: string, manifest: Manifest, review: boolean) {
   const file = join(directory, ".props", fingerprint([manifest, review]) + ".json");
   writeJson(file, { manifest, review });
@@ -171,13 +244,24 @@ export async function movie(config: Config, manifest: Manifest, format: Format, 
   const stagedPublic = stagePublicAssets(manifest, directory);
   // Remotion uses RGB composition sizes. H.264 requires even encoded dimensions.
   try {
-    await renderFile(file, (temp) => [
-      "render", manifest.formats[format].composition, temp, "--props=" + input, "--codec=h264",
-      "--audio-codec=aac", "--scale=" + scale, "--concurrency=3", "--log=warn",
-      "--crf=" + (review ? 25 : config.quality.crf), ...(review ? ["--is-production=false"] : []),
-    ], controls, (output) => {
-      if (!inspectMp4(output, manifest, format, scale).valid) throw new Error("Rendered MP4 failed codec, size, duration or frame-rate checks");
-    }, stagedPublic);
+    mkdirSync(dirname(file),{recursive:true});
+    const temp=join(dirname(file),"."+randomUUID()+extname(file));
+    try{
+      const renderId=`${config.id}-${format}-${review?"preview":"final"}-${randomUUID()}`;
+      const telemetry=await renderRemotionVideo({output:temp,compositionId:manifest.formats[format].composition,propsFile:input,publicDir:stagedPublic,
+        scale,crf:review?25:config.quality.crf,projectId:config.id,productionId:controls.runId??"standalone",renderId},controls);
+      controls.report("Finalizing rendered video",{renderTelemetry:{...telemetry,stage:"finalizing",updatedAt:new Date().toISOString()}});
+      const finalizationStarted=Date.now();
+      try{
+        controls.signal.throwIfAborted();
+        controls.report("Running technical quality control",{renderTelemetry:{...telemetry,stage:"qualityControl",updatedAt:new Date().toISOString()}});
+        const inspection=inspectMp4(temp, manifest, format, scale);
+        if (!inspection.valid) throw new Error("Rendered MP4 failed codec, size, duration or frame-rate checks");
+        renameSync(temp,file);
+        controls.report("Render output finalized and validated",{renderTelemetry:{...telemetry,stage:"completed",updatedAt:new Date().toISOString(),
+          finalizationDurationMs:Date.now()-finalizationStarted,outputPath:file,outputSizeBytes:statSync(file).size,outputDurationSeconds:inspection.actualDuration}});
+      }catch(error){controls.report("Render finalization failed",{renderTelemetry:{...telemetry,stage:controls.signal.aborted?"cancelled":"failed",updatedAt:new Date().toISOString()}});throw error;}
+    }finally{rmSync(temp,{force:true});}
   } finally { rmSync(stagedPublic, { recursive: true, force: true }); }
   return { file, hash: hashFile(file) };
 }

@@ -27,6 +27,8 @@ import { fromStoryboard, importVisualPrompts, loadVisualPrompts, resolveVisualPr
   previewVisualPromptImport, visualPromptPath, visualPromptCollectionSchema, type VisualPromptCollection } from "./visual-prompts.ts";
 import { assessTranscription } from "./subtitle-quality.ts";
 import { applyTimelineEdits, readTimelineEdits, timelineEditPath } from "./timeline-edits.ts";
+import { buildLocalManifest, buildImageDrivenManifest, localProductionFingerprint } from "./local-media-production.ts";
+import { validateLocalMedia } from "./local-media-quality.ts";
 
 type Value<T> = { value: T; files?: string[] };
 type Exports = ReturnType<ReturnType<typeof packageFiles>["export"]>;
@@ -41,6 +43,7 @@ export function scriptProvenanceNote(origin:Draft["origin"]){
   return undefined;
 }
 type Output = {
+  "local-media": Value<Manifest>;
   initialize: Value<string>;
   "audio-import": Value<ReturnType<typeof prepareImportedAudio>>;
   transcription: Value<AudioTranscription>;
@@ -75,7 +78,7 @@ export function context(config: Config, store: Store, format: Format, journal?: 
   const formatOutput = join(output, format);
   const renderVersion = fingerprint([
     "src/Composition.tsx", "src/Root.tsx", "src/model.ts", "src/production/phase2/finish.ts",
-    "src/production/phase2/video-templates.ts", "remotion.config.ts", "package-lock.json",
+      "src/production/phase2/video-templates.ts", "src/video-text-presentation.ts", "src/production/phase2/media-direction.ts", "remotion.config.ts", "package-lock.json",
   ].map((file) => hashFile(join(root, file))));
   return { config, store, format, output, formatOutput, renderVersion, journal };
 }
@@ -135,6 +138,12 @@ const speechSettings = (config: Config) => config.inputs.narrationAudio ? ["impo
   ];
 
 export const registry: Registry<Context, Output> = {
+  "local-media":{
+    version:1,deps:["initialize"],inputs:({config})=>localProductionFingerprint(config),
+    run:async({config,store,output},_get,controls)=>{const value=config.localProduction?.mode==="images-to-video"
+      ?await buildImageDrivenManifest(store,config,output,controls):buildLocalManifest(store,config,output);
+      const result=save(output,"local-media-manifest.json",value);return {...result,files:[...result.files!,...value.assets.map(a=>join(publicDir,a.path))]};},
+  },
   initialize: {
     version: 1,
     inputs: ({ config }) => config.id,
@@ -557,11 +566,12 @@ export const registry: Registry<Context, Output> = {
     },
   },
   timeline: {
-    version: 5, deps: ({config, output}) => (["storyboard", "script", "assets", "narration", "subtitles", "audio-mix",
+    version: 6, deps: ({config, output}) => config.localProduction?["local-media"]:(["storyboard", "script", "assets", "narration", "subtitles", "audio-mix",
       ...(scriptNeedsResearch(config, output) ? ["research-validation"] : [])] as Stage[]),
     inputs: ({ config }) => [config.theme,config.captions,config.videoTemplate,config.audioProduction.transcriptionProfile,
       config.audioProduction.transcriptionBeamSize,existsSync(timelineEditPath(config.id))?hashFile(timelineEditPath(config.id)):"no-timeline-edits"],
     run: ({ config, output }, get) => {
+      if(config.localProduction)return save(output,"manifest.json",applyTimelineEdits(get("local-media").value,readTimelineEdits(config.id)));
       const board = get("storyboard").value;
       const evidence = scriptNeedsResearch(config, output) ? get("research-validation").value : undefined;
       const script = get("script").value;
@@ -622,10 +632,17 @@ export const registry: Registry<Context, Output> = {
     },
   },
   quality: {
-    version: 3, deps: ({config}) => [...(config.renderAuthorization === "authorized-direct-final" ? [] : ["preview" as const]),
+    version: 4, deps: ({config}) => config.localProduction?["composition",...(config.renderAuthorization==="authorized-direct-final"?[]:["preview" as const])]:[...(config.renderAuthorization === "authorized-direct-final" ? [] : ["preview" as const]),
       "composition", "narration", "subtitles", "audio-mix"],
     inputs: ({ format, config }) => [format, config.renderAuthorization],
-    run: ({ config, format, formatOutput }, get) => save(formatOutput, "quality-report.json", validateQuality(
+    run: ({ config, format, formatOutput }, get) => config.localProduction?(()=>{
+      const manifest=get("composition").value;
+      const file=config.renderAuthorization==="authorized-direct-final"?undefined:get("preview").value.file;
+      const result=validateLocalMedia(manifest,file);
+      const video=file?inspectMp4(file,manifest,format,config.quality.previewScale):undefined;
+      return save(formatOutput,"quality-report.json",{...result,passed:result.passed&&(!video||video.valid),format,video,
+        audio:undefined,targetDuration:config.duration,captionCount:manifest.narration.cues.length,narrationDiagnostics:null});
+    })():save(formatOutput, "quality-report.json", validateQuality(
       config, get("composition").value, format,
       config.renderAuthorization === "authorized-direct-final" ? undefined : get("preview").value.file,
       get("narration").value, get("subtitles").value.mismatches, get("audio-mix").value.file,
@@ -654,6 +671,14 @@ export const registry: Registry<Context, Output> = {
       const reusable=existsSync(expectedFile)&&inspectMp4(expectedFile,get("composition").value,format,1).valid;
       let value = reusable ? {file:expectedFile,hash:hashFile(expectedFile)}
         : await movie(config, get("composition").value, format, formatOutput, false, controls, digest);
+      if (config.localProduction) {
+        if(!inspectMp4(value.file,get("composition").value,format,1).valid)throw new Error("Final local media MP4 failed validation");
+        const report=join(formatOutput,"final-quality-report.json");
+        const quality=validateLocalMedia(get("composition").value,value.file);
+        writeJson(report,{...quality,mode:config.localProduction.mode,video:inspectMp4(value.file,get("composition").value,format,1)});
+        if(!quality.passed)throw new Error("Local media final quality validation failed: "+report);
+        return {value,files:[value.file,report]};
+      }
       if (config.renderAuthorization === "authorized-direct-final") {
         const protectsImportedAudio=config.inputs.narrationAudio && get("narration").value.providerDetails?.strategy === "imported-audio";
         const sourcePeakDb=protectsImportedAudio?detectAudio(get("audio-mix").value.file).peakDb:undefined;

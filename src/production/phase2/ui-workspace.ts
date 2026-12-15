@@ -5,7 +5,7 @@ import { z } from "zod";
 import { workspace } from "../io.ts";
 
 export const draftSchema=z.strictObject({id:z.string().regex(/^[a-z0-9-]{1,64}$/),step:z.number().int().min(0).max(8),mode:z.string().max(80),updatedAt:z.string().datetime(),form:z.record(z.string(),z.unknown())});
-const mediaExtensions={all:new Set([".wav",".mp3",".m4a",".aac",".flac",".ogg",".png",".jpg",".jpeg",".webp",".bmp",".tif",".tiff",".mp4",".mov",".webm",".txt",".md",".json",".csv"]),audio:new Set([".wav",".mp3",".m4a",".aac",".flac",".ogg"]),images:new Set([".png",".jpg",".jpeg",".webp",".bmp",".tif",".tiff"]),script:new Set([".txt",".md",".json"]),prompts:new Set([".txt",".md",".csv",".json"]),video:new Set([".mp4",".mov",".webm"])} as const;
+const mediaExtensions={all:new Set([".wav",".mp3",".m4a",".aac",".flac",".ogg",".png",".jpg",".jpeg",".webp",".bmp",".tif",".tiff",".mp4",".mov",".webm",".mkv",".avi",".m4v",".txt",".md",".json",".csv",".docx",".srt"]),audio:new Set([".wav",".mp3",".m4a",".aac",".flac",".ogg"]),images:new Set([".png",".jpg",".jpeg",".webp",".bmp",".tif",".tiff"]),script:new Set([".txt",".md",".json",".docx",".srt"]),prompts:new Set([".txt",".md",".csv",".json"]),video:new Set([".mp4",".mov",".webm",".mkv",".avi",".m4v"])} as const;
 function allowedRoots(){const values=[workspace,...(process.env.DVS_UI_ALLOWED_ROOTS??"").split(isWindows()?";":":").map((part)=>part.trim()).filter(Boolean)];return [...new Set(values.map((path)=>{try{return realpathSync(resolve(path));}catch{return resolve(path);}}))];}
 function isWindows(){return process.platform==="win32";}
 function inside(root:string,target:string){const rel=relative(root,target);return rel===""||(!rel.startsWith(".."+sep)&&rel!==".."&&!isAbsolute(rel));}

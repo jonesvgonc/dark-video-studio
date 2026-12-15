@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en-US">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,7 +8,7 @@
     <title>Dark Video Studio</title>
   </head>
   <body>
-    <div id="root"><main class="app-boot-status" role="status">Carregando Dark Video Studio…</main></div>
+    <div id="root"><main class="app-boot-status" role="status">Loading Dark Video Studio…</main></div>
     <script>window.addEventListener("error",event=>{const root=document.getElementById("root");if(root&&root.childElementCount===0)root.textContent=`Falha ao iniciar a interface: ${event.message||"erro de módulo"}`;});window.addEventListener("unhandledrejection",event=>{const root=document.getElementById("root");if(root&&root.childElementCount===0)root.textContent=`Falha ao iniciar a interface: ${event.reason instanceof Error?event.reason.message:"erro assíncrono"}`;});</script>
     <script type="module" src="/main.tsx" onerror="document.getElementById('root').textContent='Falha ao carregar os módulos da interface. Verifique a conexão local e recarregue.'"></script>
   </body>

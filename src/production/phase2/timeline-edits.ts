@@ -7,10 +7,15 @@ import { safeId } from "./config.ts";
 
 export const editorCueSchema = z.strictObject({ id: z.string().min(1).max(100), startMs: z.number().int().nonnegative(),
   endMs: z.number().int().positive(), text: z.string().trim().min(1).max(500) });
+export const audiencePresentationSchema = z.strictObject({
+  title:z.string().max(300).optional(), chapterTitle:z.string().max(300).optional(),
+  lowerThird:z.string().max(300).optional(), information:z.string().max(500).optional(),
+  quote:z.string().max(1000).optional(), statistics:z.array(z.string().max(200)).max(10).optional(), source:z.string().max(500).optional(),
+});
 export const sceneEditSchema = z.strictObject({ id: z.string().min(1).max(100), startFrame: z.number().int().nonnegative().optional(),
   durationFrames: z.number().int().positive().optional(), camera: z.enum(["ken-burns", "pan", "zoom", "parallax"]).optional(),
   transition: z.object({type:z.enum(["fade-through-black","crossfade","slide"]),frames:z.number().int().nonnegative().max(300)}).optional(),
-  visualAssetIds: z.array(z.string().min(1)).max(20).optional() });
+  visualAssetIds: z.array(z.string().min(1)).max(20).optional(), presentation:audiencePresentationSchema.optional() });
 export const timelineEditSchema = z.strictObject({version:z.literal(1),projectId:safeId,updatedAt:z.iso.datetime(),
   scenes:z.array(sceneEditSchema).max(500),cues:z.array(editorCueSchema).max(5000).optional()});
 export type TimelineEdits = z.infer<typeof timelineEditSchema>;
@@ -42,7 +47,7 @@ export function applyTimelineEdits(manifest:Manifest, edits:TimelineEdits|undefi
   const byId=new Map(edits.scenes.map(edit=>[edit.id,edit]));
   const scenes=manifest.scenes.map(scene=>{const edit=byId.get(scene.id);if(!edit)return scene;return {...scene,...(edit.startFrame!==undefined?{startFrame:edit.startFrame}:{}),
     ...(edit.durationFrames!==undefined?{durationFrames:edit.durationFrames}:{}),...(edit.camera?{camera:edit.camera}:{}),
-    ...(edit.transition?{transition:edit.transition}:{}),...(edit.visualAssetIds?{visualAssetIds:edit.visualAssetIds,visualAssetId:edit.visualAssetIds[0]}:{})} as Scene;});
+    ...(edit.transition?{transition:edit.transition}:{}),...(edit.presentation?{presentation:edit.presentation}:{}),...(edit.visualAssetIds?{visualAssetIds:edit.visualAssetIds,visualAssetId:edit.visualAssetIds[0]}:{})} as Scene;});
   const cues=edits.cues?.map(({text,startMs,endMs})=>({text,startMs,endMs,timestampMs:startMs,confidence:null}));
   const words:TimedWord[]=manifest.production?.words??[];
   return {...manifest,scenes,...(cues?{narration:{...manifest.narration,cues},production:{...manifest.production!,words}}:{})};

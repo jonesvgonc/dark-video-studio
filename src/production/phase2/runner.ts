@@ -15,7 +15,7 @@ export type ExecutionResult<K extends string, A> =
   | { id: string; state: WaitState; stage: K; message: string; details?: unknown }
   | { id: string; state: "Failed" | "AwaitingApproval" | "Paused" | "Cancelled"; stage?: K; message: string; details?: unknown };
 export type Artifact = { value: unknown; files?: string[] };
-export type Controls = { signal: AbortSignal; report: (message: string, details?: unknown) => void };
+export type Controls = { signal: AbortSignal; runId?:string; report: (message: string, details?: unknown) => void };
 type Results<M> = <K extends keyof M & string>(name: K) => M[K];
 export type Registry<C, M extends Record<keyof M, Artifact>> = {
   [K in keyof M]: {
@@ -84,6 +84,9 @@ export class Journal {
       );
       CREATE TABLE IF NOT EXISTS checkpoints (
         stage TEXT, fingerprint TEXT, result TEXT, files TEXT, PRIMARY KEY(stage,fingerprint)
+      );
+      CREATE TABLE IF NOT EXISTS render_progress (
+        run TEXT NOT NULL, stage TEXT NOT NULL, updated TEXT NOT NULL, details TEXT NOT NULL, PRIMARY KEY(run,stage)
       );
     `);
     const runColumns = this.db.prepare("PRAGMA table_info(runs)").all().map((row) => String((row as {name: string}).name));
@@ -188,7 +191,15 @@ export class Journal {
       runs,
       stages: run ? this.db.prepare("SELECT * FROM executions WHERE run=? ORDER BY rowid").all(run) : [],
       events: run ? this.db.prepare("SELECT * FROM events WHERE run=? ORDER BY id").all(run) : [],
+      renderProgress:run?this.db.prepare("SELECT stage,updated,details FROM render_progress WHERE run=? ORDER BY updated DESC").all(run):[],
     };
+  }
+
+  saveRenderProgress(id:string,stage:string,details:unknown,persistEvent:boolean,message="Rendering frames"){
+    const updated=now();const serialized=JSON.stringify(details);
+    this.db.prepare("INSERT INTO render_progress(run,stage,updated,details) VALUES(?,?,?,?) ON CONFLICT(run,stage) DO UPDATE SET updated=excluded.updated,details=excluded.details")
+      .run(id,stage,updated,serialized);
+    if(persistEvent)this.event(id,stage,"RenderProgress",message,{renderTelemetry:details});
   }
 
   waitingQuotaRuns() {
@@ -300,14 +311,27 @@ export async function execute<C, M extends Record<keyof M, Artifact>, K extends 
       let waitingForQuota = false;
       for (attempt = 1; attempt <= attempts; attempt++) {
         update("Running", "Executing stage");
+        let lastRenderTelemetry:Record<string,unknown>|undefined;
         try {
+          let lastRenderPersistAt:number|undefined;
+          let lastRenderStage:string|undefined;
+          let encodingActive=false;
           const report = (message: string, details?: unknown) => {
-            journal.event(id, stage, "Progress", message, details);
+            const renderDetails=details&&typeof details==="object"?(details as {renderTelemetry?:{updatedAt?:string;stage?:string;encodedFrames?:number;totalFrames?:number}}).renderTelemetry:undefined;
+            if(renderDetails){
+              lastRenderTelemetry=renderDetails as Record<string,unknown>;
+              const updatedAt=Date.parse(renderDetails.updatedAt??"");const nowMs=Number.isFinite(updatedAt)?updatedAt:Date.now();
+              const interval=Math.max(250,Number(process.env.DVS_RENDER_LOG_INTERVAL_MS??5000));
+              const encodingStarted=!encodingActive&&(renderDetails.encodedFrames??0)>0;
+              if(encodingStarted){encodingActive=true;journal.event(id,stage,"EncodingStarted","Video encoding started",{renderTelemetry:renderDetails});}
+              const persist=lastRenderPersistAt===undefined||nowMs-lastRenderPersistAt>=interval||renderDetails.stage!==lastRenderStage||encodingStarted;
+              if(persist){lastRenderPersistAt=nowMs;lastRenderStage=renderDetails.stage;journal.saveRenderProgress(id,stage,renderDetails,true,message);}
+            }else journal.event(id, stage, "Progress", message, details);
             options.progress?.({ runId: id, stage, state: "Running", message, details });
             refresh();
             signal.throwIfAborted();
           };
-          const artifact = await definition.run(context, get, { signal, report });
+          const artifact = await definition.run(context, get, { signal, runId:id, report });
           refresh();
           signal.throwIfAborted();
           const resultKey = fingerprint([key, artifact.value, artifact.files?.map(hashFile)]);
@@ -316,6 +340,12 @@ export async function execute<C, M extends Record<keyof M, Artifact>, K extends 
           update("Completed", "Stage completed");
           break;
         } catch (error) {
+          if(lastRenderTelemetry&&lastRenderTelemetry.stage!=="completed"){
+            const terminal={...lastRenderTelemetry,stage:signal.aborted?"cancelled":"failed",updatedAt:now()};
+            const message=signal.aborted?"Rendering cancelled":"Rendering failed";
+            journal.saveRenderProgress(id,stage,terminal,true,message);
+            options.progress?.({runId:id,stage,state:"Running",message,details:{renderTelemetry:terminal}});
+          }
           if (error instanceof GoogleQuotaWaitError || error instanceof LlmQuotaWaitError) {
             const state = classifyProductionWait(error) ?? "WaitingForQuota";
             const details=error instanceof LlmQuotaWaitError

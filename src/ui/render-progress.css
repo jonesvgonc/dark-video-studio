@@ -1,0 +1,11 @@
+.render-progress-overlay{position:fixed;right:18px;bottom:34px;width:min(430px,calc(100vw - 36px));z-index:35;display:grid;gap:8px;max-height:55vh;overflow:auto;pointer-events:none}
+.render-progress-overlay>div{background:#202126;border:1px solid #393642;border-radius:10px;padding:12px;box-shadow:0 8px 28px #0006}
+.render-progress-overlay>div>small{display:block;color:#a99ae7;font-size:10px;margin-bottom:5px;overflow-wrap:anywhere}
+.render-progress-heading,.render-encoding>div:first-child{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:11px;color:#dedce7}
+.render-progress-heading span,.render-encoding b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.render-progress-track{height:6px;border-radius:6px;overflow:hidden;background:#36363d;margin:8px 0}
+.render-progress-track i{display:block;height:100%;background:#a28bf4;transition:width .3s ease}
+.render-progress-track.encoding i{background:#65bda9}
+.render-progress-details{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:10px;color:#aaaab4}
+.render-encoding{margin-top:9px}
+.render-stall-warning{font-size:10px;color:#f3bf79;margin:7px 0 0}

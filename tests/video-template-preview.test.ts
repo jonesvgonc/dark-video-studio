@@ -13,7 +13,7 @@ test("video template preview reflects the real preset dimensions and presentatio
   assert.equal(preview.fit, "cover");
   assert.equal(preview.safeAreaPercent, 9);
   assert.equal(preview.cameraEnabled, true);
-  assert(preview.visibleElements.includes("Título"));
+  assert(!preview.visibleElements.includes("Título"));
   assert(preview.visibleElements.includes("Legenda"));
 });
 

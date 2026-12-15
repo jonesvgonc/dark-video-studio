@@ -1,5 +1,13 @@
 # Roadmap
 
+## Phase 3.10.2 — Internationalization
+
+Four interface locales and persistent selection are implemented. Acceptance remains open for full dynamic-message coverage, native linguistic review and safe deployment. See [the status](PHASE_3_10_2_STATUS.md) and [task matrix](PHASE_3_10_2_TASK_MATRIX.md).
+
+## Cross-cutting: render progress telemetry
+
+Implementation and two local render checks are documented in [RENDER_PROGRESS_TELEMETRY.md](RENDER_PROGRESS_TELEMETRY.md). Full regression acceptance remains open until the local research fixtures are available and the suite passes.
+
 ## Phase 3.10 — Free LLM Providers and Intelligent Routing
 
 **In progress; not accepted.** The initial implementation adds official Groq/OpenRouter discovery and generation adapters, exact zero-price filtering for OpenRouter, strict FREE_ONLY gates, protected credentials, local quota reservations, task-route configuration and mocked tests. Gemini and Ollama remain. No live credentials, quality benchmark, visual prompt comparison, or new documentary were used or produced. Regression, lint/typecheck, isolated Vite build, and a subset of Configuration Center browser checks pass; the Remotion bundle remains blocked by access to its existing cache. Remaining gaps and gates are listed in [PHASE_3_10_STATUS.md](PHASE_3_10_STATUS.md) and [PHASE_3_10_TASK_MATRIX.md](PHASE_3_10_TASK_MATRIX.md). Complete the durable capability registry, unified quota integration, bounded JSON repair, broader Studio/Batch browser checks, and clean Remotion build, then wait for locally configured authorized free credentials before live acceptance. Do not start Phase 4.
@@ -131,3 +139,6 @@ In progress and currently blocked at the acceptance gate. The new `brasil-segund
 ## Phase 3.10.1 — Advanced Local Image Generation (in progress)
 
 Z-Image Turbo INT8 and FLUX.2 Klein 4B are installed and validated through versioned ComfyUI API workflows; the paired 12-concept benchmark, five repair candidates and Real-ESRGAN sample upscale are available for owner review. Keep this milestone open until human review, editor import verification and reusable upscale/refinement integration are complete. See [status](PHASE_3_10_1_STATUS.md), [task matrix](PHASE_3_10_1_TASK_MATRIX.md), [model guide](COMFYUI_MODEL_AND_WORKFLOW_GUIDE.md) and reports under `out/benchmarks/comfyui-advanced-image-generation`.
+# Local media milestones
+
+Phase 3.10.3 and Phase 3.10.4.1 have local implementation and validation evidence. Their task matrices retain pending acceptance and coverage items. See [mixed media](PHASE_3_10_3_TASK_MATRIX.md) and [presenter foundation](PHASE_3_10_4_1_TASK_MATRIX.md). Phase 3.10.4.2 remains planned for interactive direction. Phases 3.10.4.3 and 3.10.4.4 remain planned for script-based and AI direction.

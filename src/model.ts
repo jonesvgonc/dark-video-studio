@@ -42,6 +42,10 @@ export type Scene = {
   concepts?: boolean;
   historicalReconstruction?: boolean;
   onScreen?: string;
+  /** Audience-facing content explicitly authored or approved in the presentation editor. */
+  presentation?: { title?: string; chapterTitle?: string; lowerThird?: string; information?: string;
+    quote?: string; statistics?: string[]; source?: string };
+  mediaClip?: {sourceStartFrame:number};
   quote?: string;
   statistics?: string[];
   sourceReference?: string;
@@ -109,6 +113,7 @@ export type Manifest = {
     visualAssetPolicy?: "ImportedAssetsOnly"|"HybridAssets"|"GeneratedAssetsOnly";
     visualOrdering?: "Sequential"|"Uniform"|"Semantic"|"Manual"|"Storyboard"|"Hybrid";
     visualAssetReport?: unknown;
+    presenter?: {segments:import("./production/phase2/media-direction.ts").ResolvedSegment[];presenterAssetId:string};
   };
 };
 

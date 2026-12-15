@@ -5,6 +5,8 @@ import {
 } from "remotion";
 import type { Asset, DocumentaryProps, Manifest, Scene, TimedWord } from "./model";
 import type { VideoTemplate } from "./production/phase2/video-templates.ts";
+import { audienceText } from "./video-text-presentation.ts";
+import type { ResolvedSegment } from "./production/phase2/media-direction.ts";
 
 const paper = "#f7eddd";
 const gold = "#eac58a";
@@ -55,7 +57,7 @@ function Art({ asset, scene, template }: { asset: Asset; scene: Scene; template?
     const cleanFullFrame = template && ["full-screen-video", "full-screen-image"].includes(template.layout);
     return (
       <>
-        <Video src={src} muted loop objectFit={asset.presentation?.fit ?? template?.image.fit ?? "cover"} style={{ width: "100%", height: "100%",
+        <Video src={src} muted loop={!scene.mediaClip} trimBefore={scene.mediaClip?.sourceStartFrame} objectFit={asset.presentation?.fit ?? template?.image.fit ?? "cover"} style={{ position:"absolute",inset:0,width: "100%", height: "100%",
           objectPosition: `${(asset.presentation?.focalX ?? template?.image.focalX ?? .5) * 100}% ${(asset.presentation?.focalY ?? template?.image.focalY ?? .5) * 100}%`, opacity: 1 }} />
         {!cleanFullFrame ? <AbsoluteFill style={{ background: "linear-gradient(90deg,#080910,transparent 86%),linear-gradient(0deg,#080910,transparent 60%)" }} /> : null}
       </>
@@ -83,18 +85,18 @@ function Art({ asset, scene, template }: { asset: Asset; scene: Scene; template?
   );
 }
 
-function Shot({ scene, assets, holdTail, theme, language, template }: {
-  scene: Scene; assets: Asset[]; holdTail: boolean; theme?: string; language: string; template?: VideoTemplate;
+function Shot({ scene, assets, holdTail, theme, template }: {
+  scene: Scene; assets: Asset[]; holdTail: boolean; theme?: string; template?: VideoTemplate;
 }) {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const vertical = height > width;
   const halfFade = scene.transition.frames > 0 ? scene.transition.frames / 2 : 1;
-  const blend = interpolate(frame, [0, scene.transition.frames], [0, 1], clamp);
+  const blend = scene.transition.frames > 0 ? interpolate(frame, [0, scene.transition.frames], [0, 1], clamp) : 1;
   const asset = assets[Math.min(assets.length - 1, Math.floor(frame / scene.durationFrames * assets.length))];
-  const headingScale = theme && scene.heading.length > 24 ? .81 : 1;
+  const text = audienceText(scene, template);
+  const headingScale = theme && (text.title?.length ?? 0) > 24 ? .81 : 1;
   const layers = template?.layers;
-  const chapterVisible = (layers?.chapterHeadings ?? true) && (template?.chapterPresentation.visibleHeadings ?? true);
   const fadeIn = interpolate(frame, [0, halfFade], [0, 1], clamp);
   const fadeOut = holdTail || scene.transition.frames === 0 ? 1 : interpolate(frame, [scene.durationFrames - halfFade - 1, scene.durationFrames - 1], [1, 0], clamp);
   const incoming = scene.transition.frames === 0 ? 1 : scene.transition.type === "fade-through-black" ? fadeIn : scene.transition.type === "crossfade" ? blend : 1;
@@ -108,15 +110,13 @@ function Shot({ scene, assets, holdTail, theme, language, template }: {
       {(layers?.fullScreenVisuals ?? true) ? <Art asset={asset} scene={scene} template={template} /> : null}
       {layers?.pictureInPicture && assets.length > 1 ? <Img src={staticFile(assets[1]!.path)} style={{position:"absolute",right:"5%",top:"6%",width:"27%",height:"30%",objectFit:"cover",borderRadius:18}} /> : null}
       {layers?.secondaryImages && assets.length > 1 ? <Img src={staticFile(assets.at(-1)!.path)} style={{position:"absolute",left:"5%",bottom:"7%",width:"30%",height:"25%",objectFit:"cover"}} /> : null}
-      {(layers?.informationalOverlays ?? true) && scene.concepts && (
+      {text.information && (
         <div style={{ position: "absolute", right: vertical ? 92 : 120, top: vertical ? 178 : 132,
           font: "22px " + mono, letterSpacing: ".08em", color: gold }}>
-          {scene.historicalReconstruction
-            ? (language.startsWith("pt") ? "RECONSTITUIÇÃO GERADA POR IA" : language.startsWith("es") ? "RECREACIÓN IA" : "AI RECONSTRUCTION")
-            : language.startsWith("pt") ? "ILUSTRAÇÃO CONCEITUAL" : language.startsWith("es") ? "ILUSTRACIÓN CONCEPTUAL" : "CONCEPTUAL ILLUSTRATION"}
+          {text.information}
         </div>
       )}
-      {(layers?.onScreenTitles ?? true) && (chapterVisible || scene.onScreen) && <div style={{
+      {(text.title || text.chapter || text.lowerThird) && <div style={{
         position: "absolute", left: vertical ? 88 : 120,
         top: vertical ? (scene.animation === "lower-third" ? 1110 : 1065) : (scene.animation === "lower-third" ? 495 : 377),
         right: vertical ? 100 : 760,
@@ -127,17 +127,17 @@ function Shot({ scene, assets, holdTail, theme, language, template }: {
           display: "flex", alignItems: "center", gap: 19, color: gold,
           fontFamily: mono, fontSize: 25, letterSpacing: ".12em", marginBottom: 30,
         }}>
-          {chapterVisible && <><span style={{ width: 38, height: 2, flexShrink: 0, background: gold }} />{scene.label}</>}
+          {text.chapter && <><span style={{ width: 38, height: 2, flexShrink: 0, background: gold }} />{text.chapter}</>}
         </div>
-        <h1 style={{
+        {(text.title || text.lowerThird) && <h1 style={{
           margin: 0, color: paper, fontFamily: serif, fontSize: (vertical ? 105 : 118) * headingScale,
           lineHeight: .99, whiteSpace: "pre-line", fontWeight: 400, letterSpacing: "-.061em",
           textShadow: "0px 8px 36px #080910",
-        }}>{scene.onScreen && layers?.lowerThirds ? scene.onScreen : scene.heading}</h1>
+        }}>{text.title ?? text.lowerThird}</h1>}
       </div>}
-      {(layers?.quotes ?? false) && scene.quote ? <SceneText value={scene.quote} placement="quote" /> : null}
-      {(layers?.statistics ?? false) && scene.statistics?.length ? <SceneText value={scene.statistics.join(" · ")} placement="statistics" /> : null}
-      {(layers?.sourceReferences ?? false) && scene.sourceReference ? <SceneText value={scene.sourceReference} placement="source" /> : null}
+      {text.quote ? <SceneText value={text.quote} placement="quote" /> : null}
+      {text.statistics ? <SceneText value={text.statistics} placement="statistics" /> : null}
+      {text.source ? <SceneText value={text.source} placement="source" /> : null}
     </AbsoluteFill>
   );
 }
@@ -146,6 +146,31 @@ function SceneText({value,placement}:{value:string;placement:"quote"|"statistics
   const position=placement==="quote"?{left:"10%",right:"10%",top:"35%"}:placement==="statistics"?{left:"8%",right:"8%",bottom:"18%"}
     :{left:"5%",right:"5%",bottom:"10%"};
   return <div style={{position:"absolute",...position,color:"white",font:"600 30px Segoe UI,Arial,sans-serif",textShadow:"0 2px 12px #000",padding:"12px 20px",background:"#05070c99"}}>{value}</div>;
+}
+
+function PresenterLayer({segment,asset}:{segment:ResolvedSegment;asset:Asset}) {
+  const {width,height}=useVideoConfig();
+  const frame=useCurrentFrame();
+  if(["PresenterFullscreen","MediaFullscreen","MediaTakeover"].includes(segment.layout))return null;
+  const o=segment.overlay;
+  const split=segment.layout==="SplitScreen";
+  const diameter=Math.min(width*o.size,height*(1-2*o.marginY),width*(1-2*o.marginX));
+  if(diameter<=0)return null;
+  const circle=segment.layout.startsWith("Circular")||o.shape==="circle";
+  const w=split?width/2:diameter;
+  const h=split?height:circle?diameter:diameter*9/16;
+  const left=split?(o.position.endsWith("left")?0:width/2):o.position==="custom"?Math.min(width-w,Math.max(0,o.x*width-w/2)):
+    o.position.endsWith("left")?width*o.marginX:width-width*o.marginX-w;
+  const top=split?0:o.position==="custom"?Math.min(height-h,Math.max(0,o.y*height-h/2)):
+    o.position.startsWith("top")?height*o.marginY:height-height*o.marginY-h;
+  const opacity=segment.transition==="fade"&&segment.fadeFrames>0?Math.min(1,(frame+1)/segment.fadeFrames):1;
+  return <div style={{position:"absolute",left,top,width:w,height:h,overflow:"hidden",opacity:opacity*o.opacity,
+    borderRadius:split?0:circle?"50%":o.shape==="rounded"?o.radius*width:0,
+    boxSizing:"border-box",border:!split&&o.border?`${Math.max(1,o.borderWidth*width)}px solid ${o.borderColor}`:undefined,
+    boxShadow:!split&&o.shadow?"0 8px 24px #0008":undefined}}>
+    <Video src={staticFile(asset.path)} muted trimBefore={segment.sourceStartFrame} objectFit={o.fit}
+      style={{width:"100%",height:"100%",objectPosition:`${o.focalX*100}% ${o.focalY*100}%`,scale:o.zoom}}/>
+  </div>;
 }
 
 function Subtitles({ cues, words = [], style }: {
@@ -182,26 +207,24 @@ function Subtitles({ cues, words = [], style }: {
   );
 }
 
-function Overlay({ manifest, review, template }: { manifest: Manifest; review: boolean; template?: VideoTemplate }) {
+function Overlay({ template }: { template?: VideoTemplate }) {
   const frame = useCurrentFrame();
   const { width, height, durationInFrames } = useVideoConfig();
   const vertical = height > width;
   const inset = vertical ? 88 : 120;
-  const scene = manifest.scenes.findIndex(({ startFrame, durationFrames }) => frame >= startFrame && frame < startFrame + durationFrames);
   return (
     <>
-      {(template?.layers.watermark ?? true) && <div style={{
+      {template?.layers.watermark && template.branding.watermarkText.trim() && <div style={{
         position: "absolute", left: inset, right: inset, top: vertical ? 102 : 70,
         display: "flex", alignItems: "center", justifyContent: "space-between",
         color: paper, fontFamily: mono, fontSize: vertical ? 24 : 22, letterSpacing: ".12em",
       }}>
         <span style={{ display: "flex", alignItems: "center", gap: 13 }}>
           <span style={{ width: 11, height: 11, border: "2px solid " + gold, borderRadius: "50%" }} />
-          {template?.branding.watermarkText || "DARK VIDEO STUDIO"}
+          {template.branding.watermarkText}
         </span>
-        {review ? <span style={{ color: gold }}>{manifest.language === "pt-BR" ? "PRÉVIA" : "PREVIEW"}</span> : null}
       </div>}
-      {(template?.layers.progressIndicator ?? true) && <div style={{
+      {template?.layers.progressIndicator && <div style={{
         position: "absolute", left: inset, right: inset, bottom: vertical ? 160 : 57,
         color: gold, fontFamily: mono, letterSpacing: ".15em", fontSize: 21,
         display: "flex", alignItems: "center", gap: 22,
@@ -210,10 +233,6 @@ function Overlay({ manifest, review, template }: { manifest: Manifest; review: b
           <div style={{ height: 2, width: ((frame + 1) / durationInFrames * 100) + "%", background: gold }} />
         </div>
       </div>}
-      {(template?.layers.sceneCounter ?? true) && <span style={{position:"absolute",right:inset,bottom:vertical?160:57,
-        color:gold,fontFamily:mono,letterSpacing:".15em",fontSize:21}}>
-        {String(scene + 1).padStart(2, "0")} / {String(manifest.scenes.length).padStart(2, "0")}
-      </span>}
     </>
   );
 }
@@ -232,7 +251,7 @@ function NoProject() {
   );
 }
 
-export function Documentary({ manifest, review }: DocumentaryProps) {
+export function Documentary({ manifest }: DocumentaryProps) {
   if (!manifest) return <NoProject />;
   const assets = new Map(manifest.assets.map((asset) => [asset.id, asset]));
   const production = manifest.production;
@@ -243,10 +262,15 @@ export function Documentary({ manifest, review }: DocumentaryProps) {
         const transition = manifest.scenes[index + 1]?.transition;
         const tail = transition && transition.type !== "fade-through-black" ? transition.frames : 0;
         const sceneAssets = (scene.visualAssetIds ?? [scene.visualAssetId!]).map((id) => assets.get(id)!);
+        const presenter=production?.presenter;
+        const segment=presenter?.segments.find(s=>s.startFrame===scene.startFrame);
         return (
           <Sequence key={scene.id} name={scene.heading.replaceAll("\n", " ")} from={scene.startFrame}
             durationInFrames={scene.durationFrames + tail} premountFor={24}>
-            <Shot scene={scene} assets={sceneAssets} holdTail={tail > 0} theme={production?.theme} language={manifest.language} template={template} />
+            <AbsoluteFill style={segment?.layout==="SplitScreen"?{clipPath:segment.overlay.position.endsWith("left")?"inset(0 0 0 50%)":"inset(0 50% 0 0)"}:undefined}>
+              <Shot scene={scene} assets={sceneAssets} holdTail={tail > 0} theme={production?.theme} template={template} />
+            </AbsoluteFill>
+            {segment&&presenter&&<PresenterLayer segment={segment} asset={assets.get(presenter.presenterAssetId)!}/>}
           </Sequence>
         );
       })}
@@ -261,11 +285,11 @@ export function Documentary({ manifest, review }: DocumentaryProps) {
           ))}
         </>
       )}
-      {template?.layers.introduction && template.introduction.enabled ? <TitleCard text={template.introduction.text || manifest.title}
+      {template?.layers.introduction && template.introduction.enabled && template.introduction.text.trim() ? <TitleCard text={template.introduction.text}
         durationSeconds={template.introduction.durationSeconds} /> : null}
-      {template?.layers.outro && template.outro.enabled ? <TitleCard text={template.outro.text || manifest.title}
+      {template?.layers.outro && template.outro.enabled && template.outro.text.trim() ? <TitleCard text={template.outro.text}
         durationSeconds={template.outro.durationSeconds} atEnd /> : null}
-      <Overlay manifest={manifest} review={review} template={template} />
+        <Overlay template={template} />
       {(template ? ["burned-in", "external-and-burned-in"].includes(template.subtitlePolicy)
         : production?.captions.burn !== false) && (
         <Subtitles cues={manifest.narration.cues} words={production?.words} style={production?.captions} />

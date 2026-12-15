@@ -32,6 +32,7 @@ import { editVisualPrompt, exportVisualPrompts, importVisualPrompts, loadVisualP
 import { analyzeSubtitleFile, assessTranscription, segmentSubtitleWords, SubtitlePresetStore, subtitlePresetSchema,
   resolveLocalFont, validateSubtitleCues, type SubtitlePresetInput } from "./subtitle-quality.ts";
 import { prepareImportedAudio, transcribeAudio } from "./media.ts";
+import type { RenderProgressTelemetry } from "./render-telemetry.ts";
 import { captions as writeSrt } from "../audio.ts";
 import { benchmarkSummary, candidatePolicy, detectHardware, discoverImageModels, estimateProductionCapacity,
   generateArtDirectedConcept, generateVisualBible, importImageWorkflow, importImageWorkflowOffline, exportImageWorkflow, listImageWorkflowVersions, inspectImageDirectory, listImageWorkflows,
@@ -56,6 +57,8 @@ import { localProviderDiagnostics, providerChecks } from "./adapters.ts";
 import { createConfigurationBundle, parseConfigurationBundle, previewConfigurationBundle, dependencyKey, configurationBundleReferences } from "./configuration-bundles.ts";
 import { ConfigurationRegistryStateStore, configurationRegistryKindSchema } from "./configuration-registry-state.ts";
 import { cloudCredentialStatus, discoverCloudModels, LocalLlmQuotaLedger, type CloudLlmProvider } from "./cloud-llm.ts";
+import { inspectLocalProduction, resolveLocalProductionFile, saveDirectionRevision } from "./local-media-import.ts";
+import { localProductionSchema } from "./media-direction.ts";
 
 export type ValidationError = { path: string; code: string; message: string };
 export type ResourceEstimate = { provider: string; operation: string; requests: number; basis: string };
@@ -77,6 +80,7 @@ export type ApplicationResponse<T> = {
 export type ApplicationProgressEvent =
   | { type: "stage-started"; requestId: string; runId: string; stage: string; attempt: number }
   | { type: "stage-progress"; requestId: string; runId: string; stage: string; message: string; details?: unknown }
+  | { type: "render-progress"; requestId: string; runId: string; stage: string; projectId:string; telemetry:RenderProgressTelemetry }
   | { type: "stage-completed"; requestId: string; runId: string; stage: string }
   | { type: "stage-failed"; requestId: string; runId: string; stage: string; message: string }
   | { type: "waiting-for-configuration" | "waiting-for-authorization" | "waiting-for-quota" | "waiting-for-provider"; requestId: string; runId: string; stage?: string; message: string }
@@ -105,9 +109,13 @@ function mapProgress(requestId: string, raw: unknown): ApplicationProgressEvent 
   const item = raw as {runId?: string; stage?: string; state?: string; attempt?: number; message?: string; details?: unknown};
   if (!item.runId || !item.stage) return;
   const common = {requestId, runId: item.runId, stage: item.stage};
-  if (item.state === "Running") return item.message === "Executing stage"
+  if (item.state === "Running") {
+    const telemetry=item.details&&typeof item.details==="object"?(item.details as {renderTelemetry?:RenderProgressTelemetry}).renderTelemetry:undefined;
+    if(telemetry)return {type:"render-progress",...common,projectId:telemetry.projectId,telemetry};
+    return item.message === "Executing stage"
     ? {type: "stage-started", ...common, attempt: item.attempt ?? 1}
     : {type: "stage-progress", ...common, message: item.message ?? "In progress", details: item.details};
+  }
   if (item.state === "Completed" || item.state === "Skipped") return {type: "stage-completed", ...common};
   if (item.state === "Failed") return {type: "stage-failed", ...common, message: item.message ?? "Stage failed"};
   if (item.state === "WaitingForConfiguration") return {type: "waiting-for-configuration", ...common, message: item.message ?? "Waiting for configuration"};
@@ -145,12 +153,28 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
       return response(settingsStore.update(value));},
   };
   const production = {
+    localMedia:{validate:(file:string)=>{try{inspectLocalFile(file,"all");const p=resolveLocalProductionFile(file);
+      const paths=[...p.clips.map(c=>c.path),...(p.mode==="presenter"?[p.presenter,p.externalAudio,p.script,p.subtitles]:
+        p.mode==="mixed-continuous"?[p.narration,p.subtitles]:p.mode==="mixed-segmented"?[...p.narrations,p.subtitles]:[])];
+      for(const path of paths)if(path)inspectLocalFile(path,"all");
+        inspectLocalProduction(p);return response(p);}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+      inspectConfig:(p:import("./media-direction.ts").LocalProduction)=>{try{
+        const paths=[...p.clips.map(c=>c.path),...(p.mode==="presenter"?[p.presenter,p.externalAudio,p.script,p.subtitles]:
+          p.mode==="mixed-continuous"?[p.narration,p.subtitles]:p.mode==="mixed-segmented"?[...p.narrations,p.subtitles]:[])];
+        for(const path of paths)if(path)inspectLocalFile(path,"all");
+        return response(inspectLocalProduction(p));
+      }catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+      saveDirection:saveDirectionRevision,schema:localProductionSchema},
     capabilities: () => response({
       modes:[
         {id:"idea-to-video",name:"Ideia para vídeo",inputs:["topic"],outputs:["research","script","storyboard","visual-assets","narration-audio","subtitles","preview-video","final-video"]},
         {id:"script-to-video",name:"Roteiro para vídeo",inputs:["script"],outputs:["storyboard","visual-assets","narration-audio","subtitles","preview-video","final-video"]},
         {id:"audio-to-video",name:"Áudio para vídeo",inputs:["audio","script?"],outputs:["transcription","storyboard","visual-assets","subtitles","preview-video","final-video"]},
         {id:"audio-images",name:"Áudio + imagens locais",inputs:["audio","image-directory"],outputs:["transcription","storyboard","subtitles","preview-video","final-video"],defaultVisualPolicy:"ImportedAssetsOnly"},
+        {id:"mixed-continuous",name:"Mixed media · continuous narration",inputs:["local-media-manifest"],outputs:["preview-video","final-video"],defaultVisualPolicy:"ImportedAssetsOnly"},
+        {id:"images-to-video",name:"Images to complete video",inputs:["local-media-manifest"],outputs:["preview-video","final-video"],defaultVisualPolicy:"ImportedAssetsOnly"},
+        {id:"mixed-segmented",name:"Mixed media · segmented narration",inputs:["local-media-manifest"],outputs:["preview-video","final-video"],defaultVisualPolicy:"ImportedAssetsOnly"},
+        {id:"presenter",name:"Presenter Video Production",inputs:["local-media-manifest"],outputs:["preview-video","final-video"],defaultVisualPolicy:"ImportedAssetsOnly"},
         {id:"audio-prompts",name:"Áudio + prompts visuais",inputs:["audio","visual-prompts"],outputs:["transcription","storyboard","visual-assets","subtitles","preview-video","final-video"]},
         {id:"script-audio",name:"Roteiro + áudio",inputs:["script","audio"],outputs:["transcription","alignment","storyboard","visual-assets","subtitles","preview-video","final-video"]},
         {id:"standalone",name:"Gerador independente",inputs:["topic?","script?","audio?"],outputs:[...outputTargets]},
@@ -801,7 +825,7 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
     },
     get: (id: string) => { const store = new BatchStore(); try { return response(store.get(id)); } finally { store.close(); } },
     errorHistory:(limit=50)=>{const store=new BatchStore();try{const items=store.errorHistory(limit).map((row)=>{const message=(row.error??"").toLowerCase();const category=/quota|rate.?limit|429/u.test(message)?"quota":/credential|unauthori[sz]ed|forbidden|\b401\b|\b403\b/u.test(message)?"authorization":/config|invalid|missing|required/u.test(message)?"configuration":/timeout|econn|connection|unavailable/u.test(message)?"provider":"production";const summaries:Record<string,string>={quota:"Etapa pausada por quota ou limite do provedor.",authorization:"Autorização do provedor precisa ser revisada.",configuration:"Configuração ou entrada da etapa precisa ser revisada.",provider:"Provedor local ou remoto indisponível.",production:"A etapa de produção falhou; consulte o projeto para detalhes."};let stage:string|undefined;try{const progress=row.stageProgress?JSON.parse(row.stageProgress) as {stage?:unknown}:undefined;if(typeof progress?.stage==="string"&&/^[a-z0-9-]{1,80}$/iu.test(progress.stage))stage=progress.stage;}catch{/* malformed progress remains omitted */}return{batchId:row.batchId,jobId:row.jobId,projectId:row.projectId,state:row.state,occurredAt:row.occurredAt,category,message:summaries[category],...(stage?{stage}:{})};});return response({limit,items});}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}finally{store.close();}},
-    progress: (id: string, jobId: string, event: {stage: string; state: string; progress?: number; message?: string}) => {
+    progress: (id: string, jobId: string, event: {stage: string; state: string; progress?: number; message?: string;telemetry?:RenderProgressTelemetry}) => {
       const store = new BatchStore(); try { return response(store.setProgress(id, jobId, event)); } finally { store.close(); }
     },
     pause: (id: string) => { const store = new BatchStore(); try { store.pause(id); return response(store.get(id)); } finally { store.close(); } },
@@ -815,7 +839,15 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
     },
     runProduction: async(id:string) => batches.run(id,async(job)=>{
       for(const target of job.outputs){if(job.completedOutputs.includes(target))continue;
-        const result=await production.runTargets(job.config,job.format,[target],job.input,{onProgress:(event)=>{batches.progress(id,job.id,{stage:event.stage??target,state:event.type,message:"message" in event?event.message:""});}});
+        let lastRenderProgressPersistAt=0;
+        const result=await production.runTargets(job.config,job.format,[target],job.input,{onProgress:(event)=>{
+          if(event.type==="render-progress"){
+            const now=Date.now();if(now-lastRenderProgressPersistAt<5000&&event.telemetry.stage!=="completed"&&event.telemetry.stage!=="failed"&&event.telemetry.stage!=="cancelled")return;
+            lastRenderProgressPersistAt=now;batches.progress(id,job.id,{stage:event.stage,state:event.telemetry.stage,
+              progress:event.telemetry.progressPercentage/100,message:"Rendering frames",telemetry:event.telemetry});return;
+          }
+          batches.progress(id,job.id,{stage:event.stage??target,state:event.type,message:"message" in event?event.message:""});
+        }});
         const data=result.data as {state?:string;results?:{result?:{state?:string;message?:string;details?:{provider?:string;model?:string;scope?:string;kind?:string;nextAvailableAt?:string}}}[]}|undefined;const state=data?.state??(result.status==="completed"?"Completed":"Failed");
         const waiting=data?.results?.map(({result:stageResult})=>stageResult).find((stageResult)=>stageResult?.state==="WaitingForQuota");
         const details=waiting?.details;

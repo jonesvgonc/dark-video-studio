@@ -128,10 +128,13 @@ type Stream = {
   r_frame_rate?: string;
   sample_rate?: string;
   channels?: number;
+  avg_frame_rate?:string;start_time?:string;channel_layout?:string;pix_fmt?:string;
+  color_space?:string;color_transfer?:string;color_primaries?:string;
+  tags?:Record<string,string>;side_data_list?:{rotation?:number}[];
 };
 export function probe(file: string) {
   return JSON.parse(run("ffprobe", [
-    "-v", "error", "-show_entries", "format=duration,format_name:stream=codec_type,codec_name,width,height,duration,r_frame_rate,sample_rate,channels",
+    "-v", "error", "-show_entries", "format=duration,format_name:stream=codec_type,codec_name,width,height,duration,r_frame_rate,avg_frame_rate,sample_rate,channels,channel_layout,start_time,pix_fmt,color_space,color_transfer,color_primaries:stream_tags=rotate:stream_side_data=rotation",
     "-of", "json", file,
   ])) as { format?: { duration?: string; format_name?: string }; streams: Stream[] };
 }

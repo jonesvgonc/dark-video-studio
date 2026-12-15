@@ -14,7 +14,7 @@ const productionProfileDefaultField=z.enum(productionProfileDefaultFields);
 const registryReference = z.strictObject({id:idSchema,version:z.number().int().positive()}).nullable().optional();
 const taskModel=z.string().refine(model=>Object.hasOwn(geminiTextModels,model),{message:"Choose a registered Gemini text model"});
 const defaultsSchema = z.strictObject({
-  mode: z.enum(["idea-to-video", "script-to-video", "audio-to-video", "audio-images", "audio-prompts", "script-audio", "standalone"]).default("idea-to-video"),
+  mode: z.enum(["idea-to-video", "script-to-video", "audio-to-video", "audio-images", "audio-prompts", "script-audio", "standalone","mixed-continuous","mixed-segmented","images-to-video","presenter"]).default("idea-to-video"),
   format: z.enum(["youtube", "shorts"]).default("youtube"),
   language: z.enum(["pt", "en", "es"]).default("pt"),
   duration: z.number().int().min(20).max(900).default(60),

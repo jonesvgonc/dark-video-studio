@@ -10,7 +10,8 @@ const registryReference=z.strictObject({id:z.string().regex(/^[a-z0-9]+(?:-[a-z0
 const httpOrigin=z.url({protocol:/^https?$/u}).refine((value)=>{const parsed=new URL(value);return !parsed.username&&!parsed.password&&!parsed.search&&!parsed.hash&&parsed.pathname==="/";},{message:"Use an HTTP(S) origin without credentials, path, query or fragment"}).transform((value)=>new URL(value).origin);
 
 export const generalSettingsSchema=z.strictObject({
-  mode:z.enum(["idea-to-video","script-to-video","audio-to-video","audio-images","audio-prompts","script-audio","standalone"]).default("idea-to-video"),
+  interfaceLocale:z.enum(["en-US","pt-BR","es-ES","fr-FR"]).nullable().default(null),
+  mode:z.enum(["idea-to-video","script-to-video","audio-to-video","audio-images","audio-prompts","script-audio","standalone","mixed-continuous","mixed-segmented","presenter"]).default("idea-to-video"),
   language:z.enum(["pt","en","es"]).default("pt"),
   format:z.enum(["youtube","shorts"]).default("youtube"),
   duration:z.number().int().min(20).max(900).default(60),
