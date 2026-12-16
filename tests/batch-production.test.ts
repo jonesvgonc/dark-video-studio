@@ -87,6 +87,16 @@ test("persistent queue isolates failures, prioritizes work and runs a five-scrip
   const reopened=new BatchStore(file);assert.equal(reopened.get("batch-fixture").jobs.length,5);assert.equal(reopened.get("batch-fixture").state,"Completed");reopened.close();
 });
 
+test("cancelled batch jobs can be prepared for retry without losing their stored config",()=>{
+  const file=join(home,"batch-cancel-retry.sqlite");const {store}=makeBatch(file,1,["script"]);
+  const config=store.jobs("batch-fixture")[0]!.config;store.cancel("batch-fixture","job-0");
+  assert.equal(store.get("batch-fixture").jobs[0]!.state,"Cancelled");
+  store.prepareRetry("batch-fixture","job-0");
+  const batch=store.get("batch-fixture");
+  assert.equal(batch.jobs[0]!.state,"Ready");assert.equal(batch.paused,false);assert.equal(batch.jobs[0]!.attempts,0);
+  assert.deepEqual(batch.jobs[0]!.config,config);store.close();
+});
+
 test("three-thumbnail batch respects configured concurrency and quota wait can resume",async()=>{
   const file=join(home,"batch-thumbs.sqlite");const {store}=makeBatch(file,3,["thumbnail"],2);let active=0,maxActive=0;
   const first=await store.run("batch-fixture",async(job)=>{active++;maxActive=Math.max(active,maxActive);await new Promise((resolve)=>setTimeout(resolve,5));active--;

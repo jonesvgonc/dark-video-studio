@@ -24,7 +24,7 @@ const defaultsSchema = z.strictObject({
   outputs: z.array(z.enum(outputTargets)).min(1).default(["preview-video"]),
   scriptTemplate: z.object({id:idSchema.optional(),version:z.number().int().positive().optional()}).prefault({}),
   videoTemplate: z.object({id:idSchema.default("documentary"),version:z.number().int().positive().default(1)}).default({id:"documentary",version:1}),
-  ttsProvider: z.enum(["espeak", "windows-sapi", "piper", "kokoro", "elevenlabs", "gemini"]).default("espeak"),
+  ttsProvider: z.enum(["espeak", "windows-sapi", "piper", "kokoro", "chatterbox", "elevenlabs", "gemini"]).default("espeak"),
   voice: z.string().trim().min(1).max(120).optional(),
   imageProvider: z.enum(["illustration", "comfyui"]).default("illustration"),
   visualPolicy: z.enum(["ImportedAssetsOnly", "HybridAssets", "GeneratedAssetsOnly"]).default("GeneratedAssetsOnly"),

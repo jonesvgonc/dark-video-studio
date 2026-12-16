@@ -14,6 +14,11 @@ export type RuntimePaths = {
   comfyuiTemp: string;
   piperPython: string;
   piperModels: string;
+  chatterbox: string;
+  chatterboxTemp: string;
+  chatterboxPython: string;
+  chatterboxModels: string;
+  chatterboxWorker: string;
   whisperPython: string;
   whisperModels: string;
   huggingFace: string;
@@ -42,6 +47,11 @@ export function resolveRuntimePaths(workspace = root): RuntimePaths {
     comfyuiTemp: join(comfy, "Temp"),
     piperPython: join(base, "Piper", "venv", "Scripts", "python.exe"),
     piperModels: join(base, "Piper", "Voices"),
+    chatterbox: join(base, "Chatterbox"),
+    chatterboxTemp: join(base, "Chatterbox", "Temp"),
+    chatterboxPython: join(base, "Chatterbox", "Runtime", "Scripts", "python.exe"),
+    chatterboxModels: join(base, "Chatterbox", "Models"),
+    chatterboxWorker: join(workspace, "src", "production", "phase2", "chatterbox-worker.py"),
     whisperPython: join(base, "Whisper", "venv", "Scripts", "python.exe"),
     whisperModels: join(base, "Whisper", "models"),
     huggingFace: join(base, "HuggingFace"),
@@ -66,6 +76,8 @@ export function runtimeChildEnvironment(base: NodeJS.ProcessEnv = process.env, p
     PLAYWRIGHT_BROWSERS_PATH: join(paths.cache, "Browser", "playwright"),
     DVS_TTS_PYTHON: base.DVS_TTS_PYTHON?.trim() || paths.piperPython,
     DVS_TTS_MODELS: base.DVS_TTS_MODELS?.trim() || paths.piperModels,
+    DVS_CHATTERBOX_PYTHON: base.DVS_CHATTERBOX_PYTHON?.trim() || paths.chatterboxPython,
+    DVS_CHATTERBOX_MODELS: base.DVS_CHATTERBOX_MODELS?.trim() || paths.chatterboxModels,
     DVS_WHISPER_PYTHON: base.DVS_WHISPER_PYTHON?.trim() || paths.whisperPython,
     DVS_WHISPER_MODELS: base.DVS_WHISPER_MODELS?.trim() || paths.whisperModels,
     DVS_COMFYUI_PYTHON: base.DVS_COMFYUI_PYTHON?.trim() || paths.comfyuiPython,
@@ -81,7 +93,7 @@ export function prepareRuntimeDirectories(paths = resolveRuntimePaths()): void {
   for (const directory of [paths.temp, paths.cache, join(paths.cache, "npm"), join(paths.cache, "pip"),
     join(paths.cache, "Python"), join(paths.cache, "PyTorch"), join(paths.cache, "Remotion"),
     join(paths.cache, "Browser"), paths.comfyuiInput, paths.comfyuiOutput, paths.comfyuiTemp,
-    paths.piperModels, paths.whisperModels, paths.huggingFace]) {
+    paths.piperModels, paths.chatterboxModels, paths.chatterboxTemp, paths.whisperModels, paths.huggingFace]) {
     mkdirSync(directory, { recursive: true });
   }
 }

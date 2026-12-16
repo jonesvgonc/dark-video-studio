@@ -88,6 +88,7 @@ export type Manifest = {
   formats: typeof formats;
   sources: Source[];
   claims: Claim[];
+  researchPolicy?: { mode: "required" | "optional" | "none"; factualClaimsRequireSources: boolean };
   script: string;
   scriptOrigin?: "generated" | "user-provided" | "transcribed-audio" | "existing-project";
   scenes: Scene[];

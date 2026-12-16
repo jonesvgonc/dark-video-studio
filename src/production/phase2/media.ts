@@ -13,6 +13,7 @@ import { bridge, candidateSchema } from "./adapters.ts";
 import { checkComfyUI, comfyWorkflowRevision, generateComfyImage, sd15Checkpoint, sd15ModelCard, validateComfyWorkflow } from "./comfyui.ts";
 import type { Config, Replacement } from "./config.ts";
 import { customVoiceBridge, isNeural, narrationVoice, neuralSpeech } from "./neural-speech.ts";
+import { CHATTERBOX_SOURCE_REVISION, chatterboxWorker } from "./chatterbox-provider.ts";
 import { planGeminiTtsBlocks, resolveGeminiTtsSettings } from "./gemini-tts.ts";
 import { NarrationPostProcessor, boundarySilence, classifyPause } from "./narration-post-processor.ts";
 import { importPexelsClip } from "./pexels.ts";
@@ -447,7 +448,7 @@ function assembleTtsNarration(store: Store, config: Config, board: ShotPlan[], s
 
 export function generateSpeech(store: Store, config: Config, board: ShotPlan[], controls: Controls): Speech {
   const { tts } = config.providers;
-  if (tts === "gemini") throw new Error("Gemini TTS must run through its async narration provider");
+  if (tts === "gemini" || tts === "chatterbox") throw new Error(`${tts} TTS must run through its async narration provider`);
   const voice = narrationVoice(config);
   const bridgePath = isNeural(tts) ? customVoiceBridge(tts) : undefined;
   const native = isNeural(tts) && !customVoiceBridge(tts) ? neuralSpeech(tts, voice, config.language) : undefined;
@@ -481,6 +482,72 @@ export function generateSpeech(store: Store, config: Config, board: ShotPlan[], 
   const attribution = native && tts === "kokoro" ? " · https://huggingface.co/hexgrad/Kokoro-82M"
     : native && voice === "pt_BR-cadu-medium" ? " · https://huggingface.co/rhasspy/piper-voices/blob/main/pt/pt_BR/cadu/medium/MODEL_CARD" : "";
   assembled.asset.rights = original("Original documentary narration · " + tts + " / " + voice + attribution);
+  return {...assembled.timeline, seconds: assembled.seconds, parts: assembled.parts, asset: assembled.asset, file: assembled.file,
+    audioDiagnostics: assembled.audioDiagnostics};
+}
+
+export async function generateChatterboxSpeech(store: Store, config: Config, board: ShotPlan[], controls: Controls): Promise<Speech> {
+  const settings = config.providers.chatterbox;
+  const profile = config.voiceProfile?.snapshot as Record<string, unknown> | undefined;
+  const referenceAudioPath = settings.referenceAudioPath ?? (typeof profile?.referenceAudioPath === "string" ? profile.referenceAudioPath : undefined);
+  const referenceAudioSha256 = settings.referenceAudioSha256 ?? (typeof profile?.referenceAudioSha256 === "string" ? profile.referenceAudioSha256 : undefined);
+  if (referenceAudioPath) {
+    if (!existsSync(referenceAudioPath) || !referenceAudioSha256 || hashFile(referenceAudioPath) !== referenceAudioSha256) {
+      throw new Error("Chatterbox reference audio is missing or no longer matches its approved SHA-256");
+    }
+    if (profile?.source === "user-cloned" && (profile.speakerConsentConfirmed !== true || !profile.speakerAuthorization)) {
+      throw new Error("Chatterbox voice profile is missing explicit speaker authorization");
+    }
+  }
+  const voice = narrationVoice(config);
+  const languageId = settings.languageId ?? config.language;
+  const parts: Part[] = [];
+  for (const plot of board) {
+    controls.signal.throwIfAborted();
+    const texts = splitSpeech(plot.narration, config.language, true);
+    for (let index = 0; index < texts.length; index++) {
+      controls.signal.throwIfAborted();
+      const text = texts[index]!;
+      let speech = text;
+      for (const [term, replacement] of Object.entries(config.narration.pronunciation)) speech = speech.replaceAll(term, replacement);
+      const id = `${plot.id}-${index + 1}`;
+      controls.report("Generating local Chatterbox narration", {scene: plot.id, part: index + 1, totalParts: texts.length,
+        model: settings.model, languageId, voiceProfile: config.voiceProfileRef?.id ?? "default"});
+      const nonce = config.scenes[plot.id]?.generation ?? 0;
+      const pace = Number(profile?.pace ?? 1) * config.narration.rate;
+      if (!Number.isFinite(pace) || pace < .5 || pace > 2) throw new Error("Chatterbox speaking pace must resolve between 0.5× and 2×");
+      const exaggeration = typeof profile?.emotionalIntensity === "number" ? Math.max(0, Math.min(2, .3 + profile.emotionalIntensity * .7)) : settings.exaggeration;
+      const identity = {version: 2, provider: "chatterbox", sourceRevision: CHATTERBOX_SOURCE_REVISION, model: settings.model, text: speech, voice, languageId,
+        referenceAudioSha256: referenceAudioPath ? referenceAudioSha256 : null,
+          exaggeration, cfgWeight: settings.cfgWeight, pace,
+          profileVersion: config.voiceProfileRef?.version ?? null,
+          profileTone: typeof profile?.tone === "string" ? profile.tone : "",
+          profileInstructions: typeof profile?.instructions === "string" ? profile.instructions : "",
+        generation: nonce ? `${plot.id}:${nonce}` : null};
+      const raw = await cachedAssetAsync(store, config.id, "narration", "chatterbox", identity, "wav", async output => {
+        await chatterboxWorker.synthesize({text: speech, languageId, output, ...(referenceAudioPath ? {audioPromptPath: referenceAudioPath} : {}),
+          exaggeration, cfgWeight: settings.cfgWeight}, {signal: controls.signal,
+          onProgress: event => controls.report("Chatterbox worker " + event, {scene: plot.id, part: index + 1})});
+        const audioInfo = probe(output);
+        const audioStream = audioInfo.streams.find(({codec_type}) => codec_type === "audio");
+        const duration = Number(audioInfo.format?.duration ?? audioStream?.duration);
+        if (!audioStream || !Number.isFinite(duration) || duration < .2) throw new Error("Chatterbox returned corrupt or empty narration for " + id);
+        const diagnostics = detectAudio(output);
+        if (diagnostics.peakDb === undefined || diagnostics.peakDb >= 0) throw new Error("Chatterbox narration is silent or clipped for " + id);
+        return {rights: original(`Local Chatterbox Multilingual V3 synthesis · ${voice} · PerTh audio watermark retained`), charge: zeroCost};
+      });
+      const paced = pace === 1 ? raw : cachedAsset(store, config.id, "narration", "chatterbox-paced", [raw.asset.sha256, pace], "wav", output => {
+        ffmpeg(["-i",raw.file,"-map","0:a:0","-af",`atempo=${pace}`,"-c:a","pcm_s16le",output]);
+        return {rights:raw.asset.rights,charge:zeroCost};
+      });
+      const durationMs = Number(probe(paced.file).format?.duration) * 1000;
+      if (!Number.isFinite(durationMs) || durationMs < 200) throw new Error("Chatterbox narration is too short: " + id);
+      parts.push({id, text, scene: plot.id, asset: paced.asset, file: paced.file, durationMs});
+    }
+  }
+  if (!parts.length) throw new Error("The storyboard contains no narration for Chatterbox");
+  const assembled = assembleTtsNarration(store, config, board, parts, "assembled-chatterbox-narration");
+  assembled.asset.rights = original(`Original documentary narration · Chatterbox Multilingual V3 / ${voice} · PerTh watermark retained`);
   return {...assembled.timeline, seconds: assembled.seconds, parts: assembled.parts, asset: assembled.asset, file: assembled.file,
     audioDiagnostics: assembled.audioDiagnostics};
 }

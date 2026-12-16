@@ -49,7 +49,7 @@ const configPatch = configSchema.partial().extend({
 });
 const providerOverrideSchema=z.strictObject({llm:z.enum(["editorial","ollama","openai","gemini"]).optional(),
   search:z.enum(["catalog","searxng","brave"]).optional(),searchUrl:z.url().optional(),
-  tts:z.enum(["espeak","windows-sapi","piper","kokoro","elevenlabs","gemini"]).optional(),image:z.enum(["illustration","comfyui"]).optional(),
+  tts:z.enum(["espeak","windows-sapi","piper","kokoro","chatterbox","elevenlabs","gemini"]).optional(),image:z.enum(["illustration","comfyui"]).optional(),
   comfyui:z.record(z.string(),z.unknown()).optional(),stock:z.enum(["local-catalog","pexels","pixabay"]).optional(),
   transcription:z.enum(["aligned","faster-whisper"]).optional(),voice:z.string().trim().min(1).optional(),model:z.string().optional(),
   googleTts:z.object({model:z.string().optional(),voice:z.string().optional(),language:z.enum(["pt","pt-BR","en","en-US"]).optional(),
@@ -74,7 +74,7 @@ export const batchItemSchema = z.strictObject({
   videoTemplate: safeId.optional(), videoTemplateVersion: z.number().int().positive().optional(),
   duration: z.number().int().min(20).max(900).optional(), outputs: outputList.optional(), instructions: z.string().max(8000).optional(),
   providers: providerOverrideSchema.optional(), llmProvider: z.enum(["editorial","ollama","openai","gemini"]).optional(),
-  ttsProvider: z.enum(["espeak","windows-sapi","piper","kokoro","elevenlabs","gemini"]).optional(),ttsModel:z.string().optional(),
+  ttsProvider: z.enum(["espeak","windows-sapi","piper","kokoro","chatterbox","elevenlabs","gemini"]).optional(),ttsModel:z.string().optional(),
   voice:z.string().optional(),narrationPreset:z.string().optional(),visualProvider:z.enum(["illustration","comfyui"]).optional(),
   audioProcessingPreset:z.enum(audioProcessingPresetNames).optional(),
   visualPacing:visualPacingSchema.optional(),fps:z.union([z.literal(30),z.literal(60)]).optional(),
@@ -92,7 +92,7 @@ export const batchDefaultsSchema = z.strictObject({
   duration: z.number().int().min(20).max(900).optional(), outputs: outputList.default(["production-package"]),
   providers: providerOverrideSchema.optional(), visualStyle: z.string().trim().min(1).max(300).optional(),
   audioProcessingPreset:z.enum(audioProcessingPresetNames).optional(), config:configPatch.optional(),
-  llmProvider: z.enum(["editorial", "ollama", "openai", "gemini"]).optional(), ttsProvider: z.enum(["espeak", "windows-sapi", "piper", "kokoro", "elevenlabs", "gemini"]).optional(),
+  llmProvider: z.enum(["editorial", "ollama", "openai", "gemini"]).optional(), ttsProvider: z.enum(["espeak", "windows-sapi", "piper", "kokoro", "chatterbox", "elevenlabs", "gemini"]).optional(),
   ttsModel: z.string().trim().min(1).max(120).optional(), voice: z.string().trim().min(1).max(80).optional(),
   narrationPreset: z.enum(["historical-documentary", "military-documentary", "mystery", "horror", "technology", "science", "curiosities", "storytelling", "news"]).optional(),
   visualProvider: z.enum(["illustration", "comfyui"]).optional(), visualPacing: configPatch.shape.audioProduction.optional(),
@@ -389,7 +389,7 @@ export class BatchStore {
     if(!row.changes)throw new Error("Select a ready, failed or paused job before changing its configuration.");
     this.event(batch,id,"ScriptConfigurationUpdated");
   }
-  prepareRetry(id:string,job:string){const now=new Date().toISOString();const row=this.db.prepare("UPDATE batch_jobs SET state='Ready',ended_at=NULL,updated_at=?,error=NULL,next_available_at=NULL WHERE batch_id=? AND id=? AND state IN ('Failed','AwaitingApproval')").run(now,id,job);if(!row.changes)throw new Error("Select a failed or approval-waiting job before preparing it for retry.");this.event(id,job,"RetryPrepared");this.updateBatch(id);}
+  prepareRetry(id:string,job:string){const now=new Date().toISOString();const row=this.db.prepare("UPDATE batch_jobs SET state='Ready',ended_at=NULL,updated_at=?,error=NULL,next_available_at=NULL,manager_pid=NULL,worker_pid=NULL WHERE batch_id=? AND id=? AND state IN ('Failed','AwaitingApproval','Cancelled')").run(now,id,job);if(!row.changes)throw new Error("Select a failed, cancelled or approval-waiting job before preparing it for retry.");this.event(id,job,"RetryPrepared");this.updateBatch(id);this.db.prepare("UPDATE batches SET paused=0,state='Ready',updated_at=? WHERE id=?").run(now,id);}
   errorHistory(limit=50){if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw new Error("Error history limit must be between 1 and 100");return this.db.prepare(`SELECT id AS jobId,batch_id AS batchId,project_id AS projectId,state,updated_at AS occurredAt,error,stage_progress AS stageProgress
     FROM batch_jobs WHERE error IS NOT NULL OR state IN ('Failed','WaitingForConfiguration','WaitingForAuthorization','WaitingForQuota','WaitingForProvider')
     ORDER BY updated_at DESC,id LIMIT ?`).all(limit) as {jobId:string;batchId:string;projectId:string;state:BatchState;occurredAt:string;error:string|null;stageProgress:string|null}[];}

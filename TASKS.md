@@ -1,5 +1,16 @@
 # MVP tasks
 
+## Phase 3.10.5 — Voice Studio & Local Voice Cloning (in progress)
+
+- [x] Add Chatterbox Multilingual V3 as an optional local TTS provider through the existing narration graph.
+- [x] Add an isolated CUDA runtime, persistent serial worker, timeout/cancel behavior and reference-audio integrity checks.
+- [x] Add Voice Studio UI for local voice previews, consent-recorded cloned-profile imports, immutable profile edits and version comparison.
+- [x] Validate Windows/V3 runtime compatibility and multilingual generation on the RTX 4060; record objective audio measurements, reference-conditioned synthetic sample and Piper comparison. Owner voice similarity remains unvalidated.
+- [x] Add A/B preview controls, CLI previews, cross-process GPU coordination, profile-edit workflow and version-history comparison.
+- [x] Validate selective cache reuse/regeneration and generate 3:07 narration from the existing approved script without changing source artifacts or invoking ComfyUI.
+- [x] Pass automated tests, lint, UI build, localization check and Remotion bundle; update documentation. Full run: 337 passed, 0 failed, 1 skipped.
+- [ ] Complete owner listening/voice-similarity acceptance and manual Voice Studio layout review. See [status](PHASE_3_10_5_STATUS.md) and [task matrix](PHASE_3_10_5_TASK_MATRIX.md).
+
 ## Phase 3.10.2 — Internationalization
 
 - [x] Add independent persistent interface locale and four selectable languages.

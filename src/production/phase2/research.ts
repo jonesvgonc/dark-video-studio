@@ -148,12 +148,12 @@ export async function investigate(config: Config, signal: AbortSignal, searchOve
       const proposalSchema = z.strictObject({aliases:z.array(text).min(1).max(12),facts:z.array(z.strictObject({
         id:safeId,motif:z.enum(motifs),key:safeId,value:text,sourceIds:z.array(z.enum(sourceIds as [string,...string[]])).min(1),
         heading:localized,copy:localized,
-      })).max(40)});
+      })).max(12)});
       try {
         const sourceIdByUrl=new Map(sourceRows.map(({id,url})=>[url,id]));
-        const proposal = await llm.generate(JSON.stringify({task:"Propose candidate historical/factual claims for a human-reviewed research catalog. Only state claims directly supported by the supplied excerpts. Each fact must cite one or more supplied source IDs. If evidence is thin, return fewer facts or none. Do not invent URLs, sources, dates or facts.",
-          topic:config.topic,language:config.language,sources:candidates.map((candidate)=>({id:sourceIdByUrl.get(candidate.url),title:candidate.title,url:candidate.url,excerpt:candidate.excerpt}))}),signal,
-          z.toJSONSchema(proposalSchema),{task:"researchSynthesis",temperature:0.1,maxOutputTokens:config.providers.maxOutputTokens,
+        const proposal = await llm.generate(JSON.stringify({task:"Propose up to 12 candidate factual claims for a human-reviewed research catalog. Only state claims directly supported by the supplied excerpts. Each fact must cite supplied source IDs. If evidence is thin, return fewer facts or none. Do not invent URLs, sources, dates or facts.",
+          topic:config.topic,language:config.language,sources:candidates.map((candidate)=>({id:sourceIdByUrl.get(candidate.url),title:candidate.title,url:candidate.url,excerpt:candidate.excerpt.slice(0,900)}))}),signal,
+          z.toJSONSchema(proposalSchema),{task:"researchSynthesis",temperature:0.1,maxOutputTokens:Math.min(config.providers.maxOutputTokens,4096),
             systemInstruction:"Create a research-catalog proposal only. Every claim is unverified until a human checks the linked source. Use the supplied IDs and source excerpts only; do not make up citations."});
         const parsed=proposalSchema.parse(proposal.output);
         proposedFacts=parsed.facts.map((item,index)=>({...item,
@@ -509,7 +509,9 @@ function narrativePrompt(config:Config,scene:{id:string;heading:string;narration
 
 export function makeStoryboard(config: Config, draft: Draft) {
   const previous: {subject:string;composition:string}[]=[];
-  return draft.sections.map((section, index) => {
+  const spokenSections = draft.sections.filter((section) => section.paragraphs.some((paragraph) => paragraph.trim().length > 0) ||
+    Boolean(config.scenes[section.id]?.narration?.some((paragraph) => paragraph.trim().length > 0)));
+  return spokenSections.map((section, index) => {
     const override = config.scenes[section.id];
     const motif = override?.motif ?? section.motif;
     const composition = compositions[index % compositions.length]!;

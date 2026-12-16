@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
+import { runExclusiveGpuInference } from "./gpu-inference.ts";
 
 export const defaultComfyUrl = "http://127.0.0.1:8188";
 export const comfyUrl = z.url({protocol: /^https?$/}).refine((value) => {
@@ -236,9 +237,11 @@ export async function generateComfyImage(settings: Settings, prompt: string, see
   if (identity && inFlight.has(identity)) return inFlight.get(identity)!;
   const endpoint = comfyUrl.parse(settings.endpoint);
   const task = (async () => {
-    const release = await acquireGenerationSlot(endpoint, settings.generationConcurrency, signal);
-    try { return await generateComfyImageInSlot(settings, prompt, seed, signal, options); }
-    finally { release(); }
+    return runExclusiveGpuInference("comfyui", async () => {
+      const release = await acquireGenerationSlot(endpoint, settings.generationConcurrency, signal);
+      try { return await generateComfyImageInSlot(settings, prompt, seed, signal, options); }
+      finally { release(); }
+    }, {signal, onWaiting: () => options.onProgress?.({state:"queued",elapsedMs:0})});
   })();
   if (identity) inFlight.set(identity, task);
   try { return await task; } finally { if (identity && inFlight.get(identity) === task) inFlight.delete(identity); }

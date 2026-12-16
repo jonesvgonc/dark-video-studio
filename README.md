@@ -162,7 +162,7 @@ Applying a template retains original audio, transcript, storyboard and visual as
 | --- | --- | --- |
 | Research | Reviewed catalog | SearXNG via `DVS_SEARXNG_URL`, Brave via `BRAVE_SEARCH_API_KEY` |
 | Script planning | Local editorial planner | Ollama, OpenAI, or Gemini via the Gemini Developer API |
-| Speech | Piper, then Kokoro when local voice files are available | Gemini TTS, eSpeak NG, Windows SAPI, ElevenLabs |
+| Speech | Piper, then Kokoro when local voice files are available | Chatterbox Multilingual V3, Gemini TTS, eSpeak NG, Windows SAPI, ElevenLabs |
 | Visuals | Original illustrations and verified local media | Local ComfyUI API, Pexels and Pixabay discovery |
 | Captions | Alignment from measured speech | Faster Whisper transcription with word timestamps |
 
@@ -228,6 +228,10 @@ npm run studio -- tts regenerate-block BLOCK_ID --project voyager-demo
 ```
 
 Preview WAVs are local. Per-block cache keys include transcript and voice settings; selective regeneration increments only the chosen block's generation. Quota or availability errors pause the narration stage without changing the model or voice. Review the cost estimate and voice output before production. Use `GOOGLE_TTS_NARRATION_STRATEGY=scene`, `block` (default) or `full-script` to select segmentation; full-script requests are rejected when the registered model token limit would be exceeded. Piper remains the default when no provider is selected and its existing tests continue to cover the local workflow. See [speech generation](https://ai.google.dev/gemini-api/docs/speech-generation), [Flash TTS](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash-tts), [Flash-Lite TTS](https://ai.google.dev/gemini-api/docs/models/gemini-3.8-flash-lite-tts), and [pricing](https://ai.google.dev/gemini-api/docs/pricing).
+
+### Local Voice Studio (Phase 3.10.5, in progress)
+
+Chatterbox is an optional local TTS provider that uses an isolated Python runtime and a persistent serial worker within the shared narration stage. It does not replace Piper/Kokoro or use Google quota. Select `chatterbox` per project, or generate a sample in Voice Studio. For a CLI sample: `npm run studio -- tts preview --tts-provider chatterbox --language pt --output D:\Codex\Chatterbox\Samples\previews\pt-br.wav`. Chatterbox includes the PerTh watermark; voice cloning requires a recorded owner/license/explicit-consent authorization. The official repository is archived and the published PyPI wheel does not include the V3 loader, so this phase pins an official source commit. Multilingual quality, long-form recovery and human voice comparison are still pending; see [Voice Studio guide](VOICE_STUDIO.md) and [phase status](PHASE_3_10_5_STATUS.md).
 
 ### Google AI quota manager
 
@@ -311,7 +315,7 @@ npm run studio -- providers use-ollama --project voyager-demo --model llama3.1:8
 npm run studio -- stage run storyboard --project voyager-demo --progress
 ```
 
-Ollama listens on `http://127.0.0.1:11434` by default. Set `DVS_OLLAMA_URL` if you run it at another endpoint. The local model selects and orders reviewed facts using a constrained JSON plan. Cite review remains part of the catalog workflow.
+Ollama listens on `http://127.0.0.1:11434` by default. Set `DVS_OLLAMA_URL` if you run it at another endpoint. `DVS_OLLAMA_REQUEST_TIMEOUT_MS` controls the maximum local inference time (default 300000 ms) for slower structured research and script tasks. Research claim proposals are bounded to 12 claims and source excerpts are clipped before local inference; they still require human review before they enter an approved catalog. The local model selects and orders reviewed facts using a constrained JSON plan. Cite review remains part of the catalog workflow.
 
 ### Configure SearXNG for a project
 

@@ -17,7 +17,7 @@ const modelId = z.string().trim().min(1).max(180).regex(/^~?[A-Za-z0-9][A-Za-z0-
 export const lang = z.enum(["pt", "en", "es"]);
 export const googleTtsPresets = ["historical-documentary", "military-documentary", "mystery", "horror", "technology",
   "science", "curiosities", "storytelling", "news"] as const;
-const ttsProvider = z.enum(["espeak", "windows-sapi", "piper", "kokoro", "elevenlabs", "gemini"]);
+const ttsProvider = z.enum(["espeak", "windows-sapi", "piper", "kokoro", "chatterbox", "elevenlabs", "gemini"]);
 const ttsDefault = process.env.TTS_PROVIDER?.trim() ? ttsProvider.parse(process.env.TTS_PROVIDER.trim()) : "espeak";
 const googleTtsSettings = z.strictObject({
   model: modelId.optional(), voice: z.string().trim().min(1).max(80).optional(),
@@ -46,6 +46,11 @@ const settings = z.strictObject({
   transcription: z.enum(["aligned", "faster-whisper"]).default("aligned"),
   voice: z.string().trim().min(1).optional(),
   googleTts: googleTtsSettings,
+  chatterbox: z.strictObject({model: z.literal("multilingual-v3").default("multilingual-v3"),
+    languageId: z.enum(["pt", "en", "es", "fr"]).optional(),
+    exaggeration: z.number().min(0).max(2).default(.5), cfgWeight: z.number().min(0).max(1).default(.5),
+    referenceAudioPath: z.string().min(1).optional(), referenceAudioSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  }).prefault({}),
   model: z.string().trim().min(1).optional(),
   googleTaskModels: z.partialRecord(z.enum(llmTasks), modelId).default({}),
   googleTaskThinking: z.partialRecord(z.enum(llmTasks), z.enum(["minimal", "low", "medium", "high"])).default({}),

@@ -29,6 +29,7 @@ export function narrationVoice(config: Config) {
   const { tts, voice } = config.providers;
   if (voice) return voice;
   if (tts === "gemini") return resolveGeminiTtsSettings(config).voice;
+  if (tts === "chatterbox") return "default";
   if (tts === "piper" && !customVoiceBridge(tts)) return piperVoice[config.language];
   if (tts === "kokoro" && !customVoiceBridge(tts)) return kokoroVoice[config.language];
   if (tts === "espeak") return eSpeak[config.language];

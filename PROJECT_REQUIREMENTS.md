@@ -15,6 +15,14 @@ Cloud generation must remain FREE_ONLY with a USD 0 authorized budget. Exact mod
 - Provide a task-routed Gemini LLM beside Ollama for localized scripts, storyboard/image prompts, metadata and thumbnail text; validate structured output, cache by content hash and preserve reviewed source references.
 - Keep Gemini paid consumption opt-in and allow schema-preserving fallback to explicitly configured Gemini models or Ollama.
 
+## Local voice provider and Voice Studio (Phase 3.10.5)
+
+- Preserve Piper, Kokoro and Gemini TTS while adding an optional isolated Chatterbox Multilingual V3 worker through the shared narration stage.
+- Store local reference audio without modifying originals; cloned voice profiles require explicit self/rights/consent records and pin a content hash.
+- Serialize Chatterbox and ComfyUI GPU inference with a shared SQLite lease across local processes, support cancellation and timeout recovery, and keep generated samples local.
+- Preserve Chatterbox's built-in PerTh watermark. Do not present synthetic audio as an authentic human recording or clone a real speaker without authorization.
+- Require owner listening for subjective voice quality and an explicitly authorized personal recording before claiming voice similarity. Objective long-form generation and transcription are validated; do not mark Phase 3.10.5 complete based on model availability alone.
+
 ## Google AI quota management
 
 - Persist per-project/per-model RPM, TPM and RPD limits, reservations, estimated/actual token use, outcomes, retries and a resumable request queue in SQLite.

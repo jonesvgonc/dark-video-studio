@@ -1,5 +1,9 @@
 # Roadmap
 
+## Phase 3.10.5 — Voice Studio & Local Voice Cloning
+
+**In progress; not accepted.** The current checkpoint adds an isolated Chatterbox runtime, official Multilingual V3 worker integration, consent-aware local reference import, versioned profile editing/comparison, and Voice Studio previews. Automated multilingual generation, short/long narration, transcription, CLI, GPU coordination and full regression validation passed. See [status](PHASE_3_10_5_STATUS.md) and [task matrix](PHASE_3_10_5_TASK_MATRIX.md). The official project is archived, and the published PyPI wheel lacked V3; the runtime therefore pins an official GitHub commit. Owner listening/voice-similarity acceptance and final UI review remain pending. Preserve Piper, Kokoro and Gemini.
+
 ## Phase 3.10.2 — Internationalization
 
 Four interface locales and persistent selection are implemented. Acceptance remains open for full dynamic-message coverage, native linguistic review and safe deployment. See [the status](PHASE_3_10_2_STATUS.md) and [task matrix](PHASE_3_10_2_TASK_MATRIX.md).

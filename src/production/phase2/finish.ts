@@ -309,6 +309,22 @@ export async function covers(manifest: Manifest, format: Format, directory: stri
 }
 
 type Finding = { severity: "error" | "warning"; code: string; detail: string };
+export function validateSceneResearchReferences(manifest: Manifest, scene: Manifest["scenes"][number]): Finding[] {
+  const findings: Finding[] = [];
+  const sourceIds = new Set(manifest.sources.map(({id}) => id));
+  const claimIds = new Set(manifest.claims.map(({id}) => id));
+  const required = manifest.researchPolicy?.factualClaimsRequireSources ??
+    (manifest.scriptOrigin !== "user-provided" && manifest.scriptOrigin !== "transcribed-audio");
+  const invalidClaim = scene.claimIds.some((id) => !claimIds.has(id));
+  const invalidSource = scene.sourceIds.some((id) => !sourceIds.has(id));
+  if (invalidClaim || invalidSource) findings.push({severity:"error",code:"invalid-source-reference",detail:scene.id});
+  if (required && (!scene.claimIds.length || !scene.sourceIds.length)) {
+    findings.push({severity:"error",code:"missing-source",detail:scene.id});
+  } else if (!required && !scene.sourceIds.length) {
+    findings.push({severity:"warning",code:"user-script-not-research-validated",detail:scene.id});
+  }
+  return findings;
+}
 const spokenTokens=(text:string)=>text.toLocaleLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)??[];
 export function captionCuesMatchSpeech(cues:Caption[],speech:Speech,transcribedWords?:{text:string}[]){
   if(!cues.length||!speech.parts.length)return false;
@@ -327,8 +343,6 @@ export function validateQuality(config: Config, manifest: Manifest, format: Form
   const error = (code: string, detail: string) => findings.push({ severity: "error", code, detail });
   const warn = (code: string, detail: string) => findings.push({ severity: "warning", code, detail });
   let cursor = 0;
-  const sourceIds = new Set(manifest.sources.map(({ id }) => id));
-  const claimIds = new Set(manifest.claims.map(({ id }) => id));
   const assets = new Map(manifest.assets.map((asset) => [asset.id, asset]));
   const uses = new Set<string>();
   for (const scene of manifest.scenes) {
@@ -336,12 +350,8 @@ export function validateQuality(config: Config, manifest: Manifest, format: Form
       error("invalid-scene", scene.id);
     }
     cursor += scene.durationFrames;
-    const userOriginScript = manifest.scriptOrigin === "user-provided" || manifest.scriptOrigin === "transcribed-audio";
-    if (!scene.claimIds.length || scene.claimIds.some((id) => !claimIds.has(id)) ||
-      scene.sourceIds.some((id) => !sourceIds.has(id))) error("missing-source", scene.id);
-    if (!scene.sourceIds.length) {
-      if (userOriginScript) warn("user-script-not-research-validated", scene.id);
-      else error("missing-source", scene.id);
+    for (const finding of validateSceneResearchReferences(manifest, scene)) {
+      findings.push(finding);
     }
     for (const id of scene.visualAssetIds ?? []) {
       const asset = assets.get(id);

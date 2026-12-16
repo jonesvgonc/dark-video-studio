@@ -24,7 +24,7 @@ export const generalSettingsSchema=z.strictObject({
   llmRoutingPreset:z.enum(["free-cloud-quality","free-cloud-balanced","free-cloud-high-volume","groq-only","google-free-only","openrouter-free-only","local-only","custom"]).default("custom"),
   googleTaskModels:z.partialRecord(z.enum(llmTasks),taskModel).default(defaultGeminiRoutes),
   transcriptionProvider:z.enum(["aligned","faster-whisper"]).default("aligned"),
-  ttsProvider:z.enum(["espeak","windows-sapi","piper","kokoro","elevenlabs","gemini"]).default("piper"),
+  ttsProvider:z.enum(["espeak","windows-sapi","piper","kokoro","chatterbox","elevenlabs","gemini"]).default("piper"),
   ttsVoice:z.string().trim().min(1).max(120).optional(),
   ttsModel:z.string().trim().min(1).max(180).optional(),
   imageProvider:z.enum(["illustration","comfyui"]).default("comfyui"),

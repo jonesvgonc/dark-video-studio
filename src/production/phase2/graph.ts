@@ -6,7 +6,7 @@ import { fingerprint, fileMatches, hashFile, publicDir, root, readJson, sha256, 
 import type { Store } from "../store.ts";
 import { approval, assetLicensingReport, covers, inspectMp4, movie, packageFiles, protectImportedAudioPeak, validateQuality } from "./finish.ts";
 import {metadata} from "./metadata.ts";
-import { acquire, generateGeminiSpeech, generateSpeech, importAudioSpeech, importVisualMedia, licensedInputs, localMedia, mixAudio, scenesFrom, subtitles,
+import { acquire, generateChatterboxSpeech, generateGeminiSpeech, generateSpeech, importAudioSpeech, importVisualMedia, licensedInputs, localMedia, mixAudio, scenesFrom, subtitles,
   detectAudio, prepareImportedAudio,
   transcribeAudio } from "./media.ts";
 import { alignScriptToAudio, segmentNarration, segmentNarrationByCount, timedWords, type AudioAlignment, type AudioTranscription } from "./audio-video.ts";
@@ -16,6 +16,7 @@ import { safeId, type Config } from "./config.ts";
 import { discoverResearchCatalogTopics, researchCatalogFingerprint } from "./research-catalogs.ts";
 import { comfyPresets, comfyWorkflowRevision } from "./comfyui.ts";
 import { narrationVoice, speechModelInputs } from "./neural-speech.ts";
+import { resolveRuntimePaths } from "./runtime-paths.ts";
 import { createConfiguredLlm } from "./gemini-llm.ts";
 import { unloadOllamaModel } from "./adapters.ts";
 import { generateYouTubeMetadataCopy } from "./llm-content.ts";
@@ -113,13 +114,14 @@ function selectedScriptTemplate(config: Config, output: string): ScriptTemplate 
   }
   return resolveTemplate(id, version);
 }
-function scriptNeedsResearch(config: Config, output: string) {
+export function scriptNeedsResearch(config: Config, output: string) {
   if (config.inputs.narrationAudio) return false;
   const alreadyReviewed = existsSync(join(output, "research.json"));
   const template = selectedScriptTemplate(config, output);
   if (config.inputs.script && !(template && config.scriptTemplate.reviseInput)) return alreadyReviewed;
   if (!template) return !config.inputs.script;
-  return template.researchRequirements.mode === "required" || (template.researchRequirements.mode === "optional" &&
+  return template.researchRequirements.mode === "required" || template.researchRequirements.factualClaimsRequireSources ||
+    (template.researchRequirements.mode === "optional" &&
     (alreadyReviewed || discoverResearchCatalogTopics(config.topic,config.catalog).length>0));
 }
 const importedStoryboardSchema = z.array(z.object({id: safeId, narration: z.array(z.string().trim().min(1)).min(1),
@@ -131,7 +133,8 @@ const speechSettings = (config: Config) => config.inputs.narrationAudio ? ["impo
   config.providers.tts, config.providers.voice, config.narration, config.fps,
     config.narrationProcessing,
     config.inputs.script ? hashFile(config.inputs.script) : null,
-    config.providers.googleTts, generations(config), settings("DVS_" + config.providers.tts.toUpperCase() + "_BRIDGE"),
+    config.providers.googleTts, config.providers.chatterbox, config.voiceProfile?.snapshot, generations(config), settings("DVS_" + config.providers.tts.toUpperCase() + "_BRIDGE"),
+    ...(config.providers.tts === "chatterbox" ? [settings("DVS_CHATTERBOX_PYTHON"),settings("DVS_CHATTERBOX_MODELS"),hashFile(resolveRuntimePaths().chatterboxWorker)] : []),
     ...["TTS_PROVIDER", "GOOGLE_TTS_MODEL", "GOOGLE_TTS_VOICE", "GOOGLE_TTS_LANGUAGE", "GOOGLE_TTS_NARRATION_PRESET",
       "GOOGLE_TTS_BLOCK_DURATION_SECONDS", "GOOGLE_TTS_MAX_RETRIES", "GOOGLE_TTS_NARRATION_STRATEGY", "GOOGLE_TTS_ACCENT",
       "GOOGLE_TTS_TONE", "GOOGLE_TTS_PACE", "GOOGLE_TTS_EMOTIONAL_INTENSITY", "GOOGLE_TTS_INSTRUCTIONS",
@@ -186,7 +189,7 @@ export const registry: Registry<Context, Output> = {
       config.inputs.script ? hashFile(config.inputs.script) : undefined)),
   },
   research: {
-    version: 3, deps: ["initialize"], attempts: 3,
+    version: 4, deps: ["initialize"], attempts: 3,
     inputs: ({ config }) => [config.topic, config.providers.search, config.providers.researchSearchFallback,
       config.researchAssessment, hashFile(config.catalog), researchCatalogFingerprint(), settings("DVS_SEARXNG_URL"),
       ...(config.providers.search !== "catalog" ||
@@ -206,7 +209,7 @@ export const registry: Registry<Context, Output> = {
     run: ({ config }, get) => ({ value: validateResearch(config, get("research").value) }),
   },
   script: {
-    version: 6, deps: ({config, output}) => {
+    version: 7, deps: ({config, output}) => {
       if (config.inputs.narrationAudio) return ["transcription", "alignment"];
       const template = selectedScriptTemplate(config, output);
       if (config.inputs.script && !(template && config.scriptTemplate.reviseInput)) {
@@ -308,7 +311,7 @@ export const registry: Registry<Context, Output> = {
     },
   },
   storyboard: {
-    version: 8, deps: ({config}) => (config.inputs.narrationAudio
+    version: 9, deps: ({config}) => (config.inputs.narrationAudio
       ? [...(config.inputs.storyboard ? [] : ["script" as const]), "transcription" as const]
       : config.inputs.storyboard ? [] : ["script"]),
     inputs: ({ config }) => config.inputs.storyboard ? [hashFile(config.inputs.storyboard)] : [config.visualBible, config.providers.llm,config.visualPromptPolicy,config.scriptApproval,
@@ -553,6 +556,8 @@ export const registry: Registry<Context, Output> = {
       const value = config.inputs.narrationAudio ? importAudioSpeech(config, board, get("audio-import").value, get("transcription").value, controls)
         : config.providers.tts === "gemini"
           ? await generateGeminiSpeech(store, config, board, controls)
+          : config.providers.tts === "chatterbox"
+            ? await generateChatterboxSpeech(store, config, board, controls)
           : generateSpeech(store, config, board, controls);
       const report = save(output, "narration.json", value);
       return { value, files: [...report.files!, value.file, ...new Set(value.parts.map(({ file }) => file))] };
@@ -605,6 +610,8 @@ export const registry: Registry<Context, Output> = {
           summary: copy[config.language], origin: "reviewed-research" as const})) : script.sections.flatMap(({facts, paragraphs, sourceIds}) =>
           facts.map((id) => ({id, sourceIds, summary: paragraphs.join(" "), origin: script.origin === "transcribed-audio"
             ? "transcribed-audio" as const : script.origin === "existing-project" ? "restored-project-script" as const : "user-provided-script" as const}))),
+        researchPolicy: selectedScriptTemplate(config, output)?.researchRequirements ?? {
+          mode: script.origin === "generated" ? "required" : "none", factualClaimsRequireSources: script.origin === "generated"},
         script: script.sections.flatMap(({ paragraphs }) => paragraphs).join("\n\n"),
         scriptOrigin: script.origin ?? "generated",
         scenes: scenesFrom(board, speech, visuals, config.fps).map((scene) => ({...scene,
@@ -809,6 +816,8 @@ export const registry: Registry<Context, Output> = {
         sources: evidence?.sources.map(({accessedOn, ...rest}) => ({...rest, reviewedOn: accessedOn})) ?? [],
         claims: evidence?.narrativeFacts.map(({id, copy, sourceIds: ids}) => ({id, sourceIds: ids,
           summary: copy[config.language], origin: "reviewed-research" as const})) ?? [],
+        researchPolicy: selectedScriptTemplate(config, context(config, store, format).output)?.researchRequirements ?? {
+          mode: script.origin === "generated" ? "required" : "none", factualClaimsRequireSources: script.origin === "generated"},
         script: script.sections.flatMap(({paragraphs}) => paragraphs).join("\n\n"), scriptOrigin: script.origin ?? "generated",
         scenes: script.sections.map((section, index) => ({id: section.id, heading: section.heading,
           label: section.heading, visual: section.motif, direction: "Metadata context only; no visual asset generated.",

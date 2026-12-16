@@ -8,10 +8,12 @@ const home = mkdtempSync(join(tmpdir(), "dvs-phase2-"));
 process.env.DVS_WORKSPACE = home;
 const { createProject, listProjects } = await import("../src/production/phase2/config.ts");
 const { context, registry } = await import("../src/production/phase2/graph.ts");
+const { scriptNeedsResearch } = await import("../src/production/phase2/graph.ts");
 const { Store } = await import("../src/production/store.ts");
 const { Journal, execute } = await import("../src/production/phase2/runner.ts");
 const { ffmpeg, hashFile } = await import("../src/production/io.ts");
 const { copyCached } = await import("../src/production/providers.ts");
+const { validateSceneResearchReferences } = await import("../src/production/phase2/finish.ts");
 
 test("restores an existing approved script with storyboard fact IDs without invoking an LLM", async () => {
   const {config} = createProject({id: "restore-approved-script", topic: "Approved topic", providers: {llm: "gemini"}}, home);
@@ -32,6 +34,19 @@ test("restores an existing approved script with storyboard fact IDs without invo
   assert.deepEqual(result.value.sections[0]?.facts, ["original-fact-id"]);
   assert.deepEqual(result.value.sections[0]?.sourceIds, ["archive-one"]);
   assert.equal(readFileSync(join(ctx.output, "script.md"), "utf8"), readFileSync(scriptFile, "utf8"));
+});
+
+test("CrazyDev factual-source policy forces research when no matching catalog exists", () => {
+  const {config} = createProject({id:"gdd-research-planning",topic:"A practical guide to game design documents",scriptTemplate:{templateId:"crazydev-opinion"}},home);
+  assert.equal(scriptNeedsResearch(config,join(home,"gdd-without-research")),true);
+});
+
+test("quality source validation follows template policy and reports one clear failure", () => {
+  const scene={id:"scene-one",claimIds:[],sourceIds:[]} as never;
+  const required={sources:[],claims:[],researchPolicy:{mode:"optional",factualClaimsRequireSources:true}} as never;
+  assert.deepEqual(validateSceneResearchReferences(required,scene),[{severity:"error",code:"missing-source",detail:"scene-one"}]);
+  const optional={sources:[],claims:[],researchPolicy:{mode:"none",factualClaimsRequireSources:false}} as never;
+  assert.deepEqual(validateSceneResearchReferences(optional,scene),[{severity:"warning",code:"user-script-not-research-validated",detail:"scene-one"}]);
 });
 
 test("export cannot proceed without separate render and publication decisions", async () => {

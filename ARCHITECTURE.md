@@ -1,5 +1,13 @@
 # Architecture
 
+## Chatterbox local voice provider (Phase 3.10.5, in progress)
+
+The `chatterbox` adapter is part of the existing `narration` graph stage. It writes generated WAV blocks into the ordinary content-addressed asset cache, validates them with FFprobe/FFmpeg, then calls the shared pause/timeline assembly. It does not replace Piper, Kokoro or Gemini. `ChatterboxWorker` starts one serialized, long-lived Python process and sends newline-delimited JSON; narration text and reference paths are excluded from Node logs and progress metadata. Cancellation or timeout kills only that worker, and the next request starts a fresh worker/model load.
+
+Voice records continue to use `AudioConfigurationStore` versioning. Imported references are copied to a content-hash path below `.studio/voice-library`, leaving originals untouched. A cloned Chatterbox profile requires an explicit authorization type and confirmation; the local preview endpoint checks reference integrity. Projects pin the exact profile revision and the generated narration cache includes model/source revision, text, language, voice/reference hash, pace and generation settings. The built-in PerTh watermark is retained.
+
+The Python runtime is isolated at `D:\\Codex\\Chatterbox\\Runtime`; its Hugging Face weights are under `D:\\Codex\\Chatterbox\\Models`. The source revision and model artifact hashes belong in the phase report. The GitHub repository is archived, so this adapter pins a known source commit rather than following a mutable upstream branch. A runtime health result is not proof of acceptable voice quality or real-time performance. See [phase status](PHASE_3_10_5_STATUS.md).
+
 ## Interface localization
 
 The React shell stores its interface locale in the existing general settings independently of project content language. UI resources and presentation helpers live in `src/ui`. API responses can carry stable user-message codes. See [the localization guide](INTERNATIONALIZATION_GUIDE.md) for contribution guidance and limitations.

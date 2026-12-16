@@ -6,6 +6,7 @@ import { root } from "../io.ts";
 import { checkComfyUI, defaultComfyUrl } from "./comfyui.ts";
 import type { Config } from "./config.ts";
 import { isNeural, neuralStatus } from "./neural-speech.ts";
+import { chatterboxInstallationStatus, chatterboxRuntimeStatus } from "./chatterbox-provider.ts";
 import { checkPexels } from "./pexels.ts";
 import { Retryable } from "./runner.ts";
 import { checkGoogleAi, checkGoogleTts } from "../google-ai.ts";
@@ -223,10 +224,12 @@ export function createLlm(name: "ollama" | "openai", model?: string, fetcher: ty
 async function ollamaChat(fetcher: typeof fetch, endpoint: URL, body: unknown, signal: AbortSignal) {
   const started = performance.now();
   let response: Response;
+  const configuredTimeout=Number(process.env.DVS_OLLAMA_REQUEST_TIMEOUT_MS??300000);
+  const timeoutMs=Number.isFinite(configuredTimeout)?Math.min(900000,Math.max(1000,configuredTimeout)):300000;
   try {
     response = await fetcher(endpoint, { method: "POST", body: JSON.stringify(body),
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]) });
+      signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) });
   } catch (error) {
     signal.throwIfAborted();
     if (error instanceof Error && error.name === "TimeoutError") throw new Retryable("Ollama request timed out");
@@ -342,13 +345,15 @@ export async function providerChecks(config?: Config, options: { providerIds?: r
   const requested = options.providerIds ? new Set(options.providerIds) : undefined;
   const shouldCheck = (provider: string) => !requested || requested.has(provider);
   const localComfyUI = config?.providers.comfyui;
-  const [ollama, searxng, comfyui, pexels, googleAi, googleTts] = await Promise.all([
+  const [ollama, searxng, comfyui, pexels, googleAi, googleTts, chatterbox] = await Promise.all([
     shouldCheck("ollama") ? checkOllama(config?.providers.llm === "ollama" ? config.providers.model : undefined, fetch, config?.providers.ollamaEndpoint) : undefined,
     shouldCheck("searxng") ? checkSearxng(config?.providers.searchUrl) : undefined,
     shouldCheck("comfyui") && !process.env.DVS_COMFYUI_BRIDGE?.trim() ? checkComfyUI(localComfyUI?.endpoint??config?.providers.comfyuiEndpoint, localComfyUI?.checkpoint??config?.providers.comfyuiCheckpoint) : undefined,
     shouldCheck("pexels") ? checkPexels(true) : undefined,
     shouldCheck("google-ai") ? checkGoogleAi() : undefined,
     shouldCheck("google-tts") ? checkGoogleTts(config?.providers.googleTts.model) : undefined,
+    shouldCheck("chatterbox") ? (options.providerIds?.includes("chatterbox") || config?.providers.tts === "chatterbox"
+      ? chatterboxRuntimeStatus() : Promise.resolve(chatterboxInstallationStatus())) : undefined,
   ]);
   type CheckResult = { available: boolean; requirement: string; model?: string; models?: string[]; modelDetails?: unknown[]; endpoint?: string; results?: number };
   const entries: Record<string, CheckResult> = {};
@@ -367,6 +372,8 @@ export async function providerChecks(config?: Config, options: { providerIds?: r
   add("brave", { available: Boolean(process.env.BRAVE_SEARCH_API_KEY), requirement: "BRAVE_SEARCH_API_KEY" });
   add("google-ai", googleAi);
   add("google-tts", googleTts);
+  add("chatterbox", chatterbox ? {available: chatterbox.available, requirement: chatterbox.available
+    ? `Local Chatterbox ${chatterbox.version} on ${chatterbox.device}` : chatterbox.detail ?? "Chatterbox runtime is unavailable"} : undefined);
   for (const [provider, variable] of Object.entries(bridges)) {
     if (!shouldCheck(provider)) continue;
     const secret = credentialRequired[provider as Bridge];

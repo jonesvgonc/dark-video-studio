@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { formats, type Format, type Manifest } from "../../model.ts";
-import { fingerprint, publicDir, readJson, workspace, writeJson } from "../io.ts";
+import { fingerprint, hashFile, probe, publicDir, readJson, workspace, writeJson } from "../io.ts";
 import { Store } from "../store.ts";
 import { checkOllama, checkSearxng, providerChecks } from "./adapters.ts";
 import { checkComfyUI, comfySettings } from "./comfyui.ts";
@@ -14,7 +14,11 @@ import { context, registry, type Stage } from "./graph.ts";
 import { checkPexels } from "./pexels.ts";
 import { Journal, type ExecutionResult } from "./runner.ts";
 import { stockCommand } from "./stock-cli.ts";
-import { generateGeminiVoicePreview } from "./media.ts";
+import { detectAudio, generateGeminiVoicePreview } from "./media.ts";
+import { chatterboxWorker, CHATTERBOX_SOURCE_REVISION } from "./chatterbox-provider.ts";
+import { resolveRuntimePaths } from "./runtime-paths.ts";
+import { neuralSpeech } from "./neural-speech.ts";
+import { AudioConfigurationStore } from "./audio-configuration.ts";
 import { geminiVoicePresets } from "./gemini-tts.ts";
 import { GoogleAiService, googleAiSettings, googleTtsModels } from "../google-ai.ts";
 import { GoogleQuotaManager } from "../google-quota.ts";
@@ -191,6 +195,11 @@ const explain = () => print({ commands, stages: Object.keys(registry), options: 
 } });
 
 export async function phaseMain(args: string[]) {
+  try { await phaseMainImpl(args); }
+  finally { chatterboxWorker.close(); }
+}
+
+async function phaseMainImpl(args: string[]) {
   const app = createApplicationServices();
   const { positionals, values } = parseArgs({
     args,
@@ -226,7 +235,8 @@ export async function phaseMain(args: string[]) {
       directory: { type: "string" }, "audio-file": {type:"string",multiple:true}, recursive:{type:"boolean"},
       "thumbnail-text": { type: "string" }, "thumbnail-style": { type: "string" }, "thumbnail-preset": { type: "string" },
       "thumbnail-width": {type: "string"}, "thumbnail-height": {type: "string"}, "thumbnail-variations": {type: "string"},
-      "voice-direction": { type: "string" }, "tts-model": { type: "string" }, "tts-provider": {type: "string"},
+      "voice-direction": { type: "string" }, "tts-model": { type: "string" }, "tts-provider": {type: "string"}, "voice-profile": {type:"string"},
+      exaggeration:{type:"string"},"cfg-weight":{type:"string"},
       format: { type: "string" }, through: { type: "string" }, run: { type: "string" },
       kind: { type: "string" }, reviewer: { type: "string" }, fingerprint: { type: "string" },
       progress: { type: "boolean" }, help: { type: "boolean" }, dryRun: { type: "boolean" },
@@ -835,7 +845,7 @@ export async function phaseMain(args: string[]) {
     if(values["visual-prompt-policy"])config.visualPromptPolicy=z.enum(["Automatic","ReviewBeforeGeneration","Manual","Hybrid"]).parse(values["visual-prompt-policy"]);
     if(values["prompt-parsing"])config.visualPromptParsing=z.enum(["lines","paragraphs","numbered-blocks"]).parse(values["prompt-parsing"]);
     if (values.language) config.language = configSchema.shape.language.parse(values.language);
-    if (values["tts-provider"]) config.providers.tts = z.enum(["espeak", "windows-sapi", "piper", "kokoro", "elevenlabs", "gemini"])
+    if (values["tts-provider"]) config.providers.tts = z.enum(["espeak", "windows-sapi", "piper", "kokoro", "chatterbox", "elevenlabs", "gemini"])
       .parse(values["tts-provider"]);
     if (values.voice) config.providers.voice = values.voice;
     if (values.preset) config.providers.googleTts.narrationPreset = values.preset as typeof config.providers.googleTts.narrationPreset;
@@ -1030,6 +1040,45 @@ export async function phaseMain(args: string[]) {
     print(result.data); return;
   }
   if (command === "tts preview") {
+      const provider=z.enum(["gemini","chatterbox","piper","kokoro"]).parse(values["tts-provider"]??"gemini");
+      if (provider === "chatterbox") {
+      const languageId=z.enum(["pt","en","es","fr"]).parse(values.language??"pt");
+      const text=values.text??({pt:"Esta é uma amostra local do Chatterbox Multilingual V3 em português brasileiro. Avalie a pronúncia, a clareza e o ritmo da voz.",
+        en:"This is a local Chatterbox Multilingual V3 sample. Listen for pronunciation, clarity and pacing.",
+        es:"Esta es una muestra local de Chatterbox Multilingual V3. Evalúe la pronunciación, la claridad y el ritmo de la voz.",
+        fr:"Voici un échantillon local de Chatterbox Multilingual V3. Évaluez la prononciation, la clarté et le rythme de la voix."})[languageId];
+      const profileId=values["voice-profile"]?safeId.parse(values["voice-profile"]):undefined;
+      const profile=profileId?new AudioConfigurationStore().getVoice(profileId):undefined;
+      if(profileId&&!profile)throw new Error(`Voice profile not found: ${profileId}`);
+      if(profile&&profile.provider!=="any"&&profile.provider!=="chatterbox")throw new Error("Voice profile belongs to another TTS provider");
+      const reference=profile?.source==="user-cloned"?profile.referenceAudioPath:undefined;
+      if(profile?.source==="user-cloned"&&(!reference||!profile.referenceAudioSha256||hashFile(reference)!==profile.referenceAudioSha256||profile.speakerConsentConfirmed!==true))throw new Error("Voice profile reference or speaker authorization is invalid");
+      const defaultPath=join(resolveRuntimePaths().chatterbox,"Samples","previews",`${languageId}-${profileId??"default"}-${Date.now()}.wav`);
+      const output=resolve(values.output??defaultPath);mkdirSync(dirname(output),{recursive:true});
+      const exaggeration=z.coerce.number().min(0).max(2).default(.5).parse(values.exaggeration);
+      const cfgWeight=z.coerce.number().min(0).max(1).default(.5).parse(values["cfg-weight"]);
+      await chatterboxWorker.synthesize({text,languageId,output,...(reference?{audioPromptPath:reference}:{}),exaggeration,cfgWeight});
+      const inspected=probe(output),audio=inspected.streams.find(stream=>stream.codec_type==="audio"),duration=Number(inspected.format?.duration);
+      if(!audio||!Number.isFinite(duration)||duration<.2)throw new Error("Chatterbox preview failed audio validation");
+      const diagnostics=detectAudio(output);
+      print({provider:"chatterbox",model:"multilingual-v3",sourceRevision:CHATTERBOX_SOURCE_REVISION,languageId,profileId:profileId??null,
+        file:output,durationSeconds:duration,sampleRate:Number(audio.sample_rate),channels:audio.channels,codec:audio.codec_name,
+        peakDb:diagnostics.peakDb,watermark:"PerTh retained"});
+      chatterboxWorker.close();return;
+    }
+      if(provider==="piper"||provider==="kokoro"){
+        const language=z.enum(["pt","en","es"]).parse(values.language??"pt");
+        const defaultVoices={piper:{pt:"pt_BR-cadu-medium",en:"en_US-libritts_r-medium",es:"es_ES-sharvard-medium"},kokoro:{pt:"pf_dora",en:"af_heart",es:"ef_dora"}};
+        const voice=values.voice??defaultVoices[provider][language];
+        const text=values.text??({pt:"Esta é uma amostra local de voz em português brasileiro.",en:"This is a local voice sample in English.",es:"Esta es una muestra local de voz en español."})[language];
+        const output=resolve(values.output??join(resolveRuntimePaths().chatterbox,"Samples","previews",`${provider}-${language}-${voice}-${Date.now()}.wav`));
+        mkdirSync(dirname(output),{recursive:true});
+        const start=Date.now();neuralSpeech(provider,voice,language).synthesize(text,1,output);
+        const inspected=probe(output),audio=inspected.streams.find(stream=>stream.codec_type==="audio"),duration=Number(inspected.format?.duration);
+        if(!audio||!Number.isFinite(duration)||duration<.2)throw new Error(`${provider} preview failed audio validation`);
+        const diagnostics=detectAudio(output);print({provider,model:voice,language,file:output,durationSeconds:duration,generationSeconds:(Date.now()-start)/1000,
+          sampleRate:Number(audio.sample_rate),channels:audio.channels,codec:audio.codec_name,peakDb:diagnostics.peakDb});return;
+      }
     const language = values.language === "en" ? "en-US" : values.language === "pt" || !values.language ? "pt-BR" : undefined;
     if (!language) throw new Error("TTS preview --language must be pt or en");
     const model = values.model ?? process.env.GOOGLE_TTS_MODEL ?? "gemini-3.8-flash-tts";

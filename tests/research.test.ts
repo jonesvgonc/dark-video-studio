@@ -198,7 +198,9 @@ test("local provider diagnostics probe loopback endpoints and return only health
   });
   const config=configSchema.parse({id:"local-diag",topic:"Local diagnostics",providers:{llm:"ollama",model:"local-qwen",ollamaEndpoint:"http://127.0.0.1:11434",image:"comfyui",comfyuiEndpoint:"http://localhost:8188",comfyuiCheckpoint:"local-model.safetensors"}});
   const result=await localProviderDiagnostics(config);assert.equal(result.ollama.checked,true);assert.equal(result.ollama.reachable,true);assert.equal(result.ollama.modelCount,1);assert.equal(result.ollama.selectedModelAvailable,true);
-  assert.equal(result.comfyui.checked,true);assert.equal(result.comfyui.reachable,true);assert.equal(result.comfyui.modelCount,1);assert.equal(result.comfyui.selectedModelAvailable,true);assert.equal(requests.length,2);
+  assert.equal(result.comfyui.checked,true);assert.equal(result.comfyui.reachable,true);assert.equal(result.comfyui.modelCount,1);assert.equal(result.comfyui.selectedModelAvailable,true);assert.equal(requests.length,3);
+  assert.ok(requests.includes("http://127.0.0.1:11434/api/tags"));assert.ok(requests.includes("http://localhost:8188/object_info/CheckpointLoaderSimple"));
+  assert.ok(requests.includes("http://localhost:8188/object_info/UNETLoader"));
 });
 
 test("local provider diagnostics skip non-loopback hosts without network requests",async({mock})=>{

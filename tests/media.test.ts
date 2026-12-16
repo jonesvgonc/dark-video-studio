@@ -2,16 +2,16 @@ import { strict as assert } from "node:assert";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 const temp = mkdtempSync(join(tmpdir(), "dvs-media-"));
 process.env.DVS_WORKSPACE = temp;
 const { configSchema } = await import("../src/production/phase2/config.ts");
 const { draftFromUserText, draftScript, investigate, makeStoryboard } = await import("../src/production/phase2/research.ts");
 const { context, registry } = await import("../src/production/phase2/graph.ts");
-const { acquire, allocateTimeline, generateGeminiVoicePreview, generateSpeech, mixAudio, subtitles, detectAudio, splitSpeech,
+const { acquire, allocateTimeline, generateChatterboxSpeech, generateGeminiVoicePreview, generateSpeech, mixAudio, subtitles, detectAudio, splitSpeech,
   prepareImportedAudio } = await import("../src/production/phase2/media.ts");
-const { GoogleAiService } = await import("../src/production/google-ai.ts");
+const { chatterboxWorker } = await import("../src/production/phase2/chatterbox-provider.ts");
 const { protectImportedAudioPeak } = await import("../src/production/phase2/finish.ts");
 const { narrationVoice } = await import("../src/production/phase2/neural-speech.ts");
 const { planGeminiTtsBlocks, resolveGeminiTtsSettings } = await import("../src/production/phase2/gemini-tts.ts");
@@ -72,6 +72,15 @@ test("duration allocation uses measured audio and preserves contiguous frames", 
   assert(timeline.scenes[1].durationFrames > timeline.scenes[0].durationFrames);
 });
 
+test("empty template sections are excluded from the storyboard and narration timeline", () => {
+  const config=configSchema.parse({id:"empty-template-section",topic:"A test topic",duration:30});
+  const draft=draftFromUserText(config,"A spoken paragraph with actual narration.","user-provided");
+  draft.sections.push({id:"intermediate-hooks",heading:"Intermediate hooks",paragraphs:[],facts:[],sourceIds:[],motif:draft.sections[0]!.motif});
+  const board=makeStoryboard(config,draft);
+  assert.equal(board.length,1);
+  assert.equal(board.some(({id})=>id==="intermediate-hooks"),false);
+});
+
 test("imported narration is probed, converted to a separate PCM artifact, and keeps the source intact", () => {
   const source = join(temp, "recorded-source.ogg");
   run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=2.5",
@@ -115,7 +124,7 @@ test("Gemini preview WAV validation and cache replay use only one mocked TTS req
     requests++;
     return {audio: pcm, mimeType: "audio/pcm", sampleRate: 24_000, channels: 1,
       usage: {promptTokens: 10, outputAudioTokens: 25, totalTokens: 35}};
-  }} as unknown as InstanceType<typeof GoogleAiService>;
+  }} as never;
   const request = {text: "Teste curto de narração brasileira.", model: "gemini-3.8-flash-tts", voice: "Kore",
     language: "pt-BR" as const, style: "Natural documentary narration", store, service};
   try {
@@ -127,6 +136,24 @@ test("Gemini preview WAV validation and cache replay use only one mocked TTS req
     assert.equal(probe(second.file).streams.find(({codec_type}) => codec_type === "audio")?.codec_name, "pcm_s16le");
     assert.equal(Math.round(second.durationSeconds), 1);
   } finally { store.close(); }
+});
+
+test("Chatterbox narration reuses unchanged blocks and selectively regenerates only the requested scene",async()=>{
+  const store=new Store(join(temp,"chatterbox-cache-store"),"tests");let requests=0;
+  const workerMock=mock.method(chatterboxWorker,"synthesize",async(request:{output:string})=>{
+    requests++;run("ffmpeg",["-hide_banner","-loglevel","error","-f","lavfi","-i",`sine=frequency=${440+requests*10}:duration=1`,"-c:a","pcm_s16le","-y",request.output]);
+    return{id:"mock-chatterbox",ok:true,sampleRate:24_000,peakLimited:false};
+  });
+  const config=configSchema.parse({id:"chatterbox-cache-test",topic:"Local cache validation",language:"pt",duration:20,providers:{tts:"chatterbox"}});
+  const board=[{id:"scene-one",narration:["Este bloco deve permanecer em cache quando nada mudou."]}];
+  try{
+    const first=await generateChatterboxSpeech(store,config,board as never,controls);
+    const cached=await generateChatterboxSpeech(store,config,board as never,controls);
+    assert.equal(requests,1);assert.equal(first.parts[0]?.asset.sha256,cached.parts[0]?.asset.sha256);
+    config.scenes["scene-one"]={generation:1};
+    const regenerated=await generateChatterboxSpeech(store,config,board as never,controls);
+    assert.equal(requests,2);assert.notEqual(first.parts[0]?.asset.sha256,regenerated.parts[0]?.asset.sha256);
+  }finally{workerMock.mock.restore();store.close();}
 });
 
 test("builds real speech and a ducked mix, and regenerates only the selected visual", async () => {

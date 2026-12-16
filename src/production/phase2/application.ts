@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { configPath, configSchema, createProject, getConfig, googleTtsPresets, listProjects, projectState, safeId, type Config } from "./config.ts";
 import { context, registry, type Stage } from "./graph.ts";
 import { outputStage, outputTargets, outputTargetSchema, planProduction, productionInputsSchema, type OutputTarget, type ProductionInputs } from "./planning.ts";
 import { execute, Journal, type ExecutionResult } from "./runner.ts";
 import { Store } from "../store.ts";
-import { fingerprint, hashFile, root, workspace, writeJson } from "../io.ts";
+import { fingerprint, hashFile, probe, root, run, workspace, writeJson } from "../io.ts";
 import { availableArtifactTypes, importUserArtifact, readArtifactRegistry, syncProjectArtifacts, type ArtifactType } from "./artifacts.ts";
 import { ScriptTemplateStore, presetTemplates, scriptTemplateSchema, resolveTemplate, templateInputIssues } from "./script-templates.ts";
 import { productionProfileDefaultFields } from "./production-profiles.ts";
@@ -31,9 +31,10 @@ import { editVisualPrompt, exportVisualPrompts, importVisualPrompts, loadVisualP
   setVisualPromptStatus, visualPromptPath, type VisualPromptPolicy } from "./visual-prompts.ts";
 import { analyzeSubtitleFile, assessTranscription, segmentSubtitleWords, SubtitlePresetStore, subtitlePresetSchema,
   resolveLocalFont, validateSubtitleCues, type SubtitlePresetInput } from "./subtitle-quality.ts";
-import { prepareImportedAudio, transcribeAudio } from "./media.ts";
+import { detectAudio, prepareImportedAudio, transcribeAudio } from "./media.ts";
 import type { RenderProgressTelemetry } from "./render-telemetry.ts";
 import { captions as writeSrt } from "../audio.ts";
+import { chatterboxRuntimeStatus, chatterboxWorker } from "./chatterbox-provider.ts";
 import { benchmarkSummary, candidatePolicy, detectHardware, discoverImageModels, estimateProductionCapacity,
   generateArtDirectedConcept, generateVisualBible, importImageWorkflow, importImageWorkflowOffline, exportImageWorkflow, listImageWorkflowVersions, inspectImageDirectory, listImageWorkflows,
   loadVisualBible, resolveModelPrompt, saveVisualBible, seedFor, upscaleLocalImage, validateGeneratedImage, validateImageModel,
@@ -891,10 +892,11 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
     cancel: (id: string, jobId?: string) => { const store = new BatchStore(); try { store.cancel(id, jobId); return response(store.get(id)); } finally { store.close(); } },
     retryFailed: (id: string, jobId?: string) => { const store = new BatchStore(); try { store.retryFailed(id, jobId); return response(store.get(id)); } finally { store.close(); } },
     prepareRetry:(id:string,jobId:string)=>{const store=new BatchStore();try{store.prepareRetry(id,jobId);return response(store.get(id));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:"Could not prepare retry"]});}finally{store.close();}},
+    retryCancelled:(id:string,jobId:string)=>{const store=new BatchStore();try{store.prepareRetry(id,jobId);return response(store.get(id));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:"Could not retry cancelled job"]});}finally{store.close();}},
     acceptShorterScript:(batchId:string,jobId:string)=>{
       const store=new BatchStore();
       try{
-        const job=store.jobs(batchId).find(item=>item.id===jobId);if(!job||!(job.state==="Ready"||job.state==="Failed"||job.state==="AwaitingApproval"||job.state==="Paused"))throw new Error("Selecione o trabalho aguardando aprovação do roteiro.");
+        const job=store.jobs(batchId).find(item=>item.id===jobId);if(!job||!(job.state==="Ready"||job.state==="Failed"||job.state==="AwaitingApproval"||job.state==="Paused"||job.state==="Cancelled"))throw new Error("Selecione o trabalho aguardando aprovação do roteiro.");
         const file=join(workspace,"out",job.projectId,"phase2","script.json");if(!existsSync(file))throw new Error("O roteiro estruturado salvo não foi encontrado.");
         const raw=JSON.parse(readFileSync(file,"utf8")) as {sections?:{narration?:string[]}[];project?:{durationAssessment?:{estimatedSeconds?:number;recommendShorterVideo?:boolean}}};
         const estimated=raw.project?.durationAssessment?.estimatedSeconds;if(!raw.project?.durationAssessment?.recommendShorterVideo||!Number.isSafeInteger(estimated)||!raw.sections?.length)throw new Error("O roteiro salvo não contém uma recomendação válida de duração menor.");
@@ -996,7 +998,7 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
         llmProviderStatus:{groq:{credentialConfigured:cloudCredentialStatus("groq").configured,discoveryRequiresExplicitAction:true,freeEligibilityRequiresManualConfirmation:true},
           openrouter:{credentialConfigured:cloudCredentialStatus("openrouter").configured,discoveryRequiresExplicitAction:true,freeEligibilityRequiresManualConfirmation:true}},
         search: ["catalog", "searxng", "brave"],
-        narration: ["espeak", "windows-sapi", "piper", "kokoro", "elevenlabs", "gemini"], images: ["illustration", "comfyui"],
+        narration: ["espeak", "windows-sapi", "piper", "kokoro", "chatterbox", "elevenlabs", "gemini"], images: ["illustration", "comfyui"],
         stock: ["local-catalog", "pexels", "pixabay"], transcription: ["aligned", "faster-whisper"],
         textModels: Object.entries(geminiTextModels).map(([id, capability]) => ({id, capabilities: capability})),
         taskRouting:{tasks:llmTasks,defaults:defaultGeminiRoutes},
@@ -1011,9 +1013,10 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
         configurableAudioProcessingPresets: audioConfigurationStore.listProcessingPresets(),
         ttsVoiceOptions: [...Object.keys(googleTtsModels).flatMap((model)=>Object.keys(geminiVoicePresets).map((id)=>({id,label:id,provider:"gemini",modelScoped:true,model}))),
           {id:"pt_BR-cadu-medium",label:"Piper · Português (Brasil)",provider:"piper",language:"pt"},{id:"en_US-lessac-medium",label:"Piper · English (US)",provider:"piper",language:"en"},{id:"es_ES-sharvard-medium",label:"Piper · Español",provider:"piper",language:"es"},
-          {id:"pf_dora",label:"Kokoro · Português",provider:"kokoro",language:"pt"},{id:"af_heart",label:"Kokoro · English",provider:"kokoro",language:"en"},{id:"ef_dora",label:"Kokoro · Español",provider:"kokoro",language:"es"}],
+          {id:"pf_dora",label:"Kokoro · Português",provider:"kokoro",language:"pt"},{id:"af_heart",label:"Kokoro · English",provider:"kokoro",language:"en"},{id:"ef_dora",label:"Kokoro · Español",provider:"kokoro",language:"es"},
+          {id:"default",label:"Chatterbox · Multilingual V3",provider:"chatterbox",language:"multi"}],
         voices: {geminiPresets: Object.keys(geminiVoicePresets), piper: {pt: "pt_BR-cadu-medium", en: "en_US-lessac-medium", es: "es_ES-sharvard-medium"},
-          kokoro: {pt: "pf_dora", en: "af_heart", es: "ef_dora"}}, templates: presetTemplates.map(({id, name, version}) => ({id, name, version})),
+          kokoro: {pt: "pf_dora", en: "af_heart", es: "ef_dora"}, chatterbox: {model:"multilingual-v3",languages:["pt","en","es","fr"]}}, templates: presetTemplates.map(({id, name, version}) => ({id, name, version})),
         visualStyles: ["cinematic", "investigative", "neutral"], inputTypes: ["topic", "script", "audio", "storyboard", "visual-assets", "existing-project"],
         outputTargets, fields: [
           {name: "id", required: true, type: "slug", validation: "lowercase letters, digits and hyphens; max 64"},
@@ -1146,6 +1149,50 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
       }catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}
     },
     saveProcessingPreset:(raw:unknown)=>{try{return response(audioConfigurationStore.saveProcessingPreset(raw));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+  };
+  const voiceStudio = {
+    runtime: async()=>{try{return response(await chatterboxRuntimeStatus());}catch(error){return response<null>(null,{status:"failed",blockingIssues:[error instanceof Error?error.message:"Chatterbox health check failed"]});}},
+    importReference: (raw:unknown)=>{try{
+      const input=z.strictObject({id:safeId,name:z.string().trim().min(1).max(100),file:z.string().min(1),language:z.enum(["pt","en","es","multi"]).default("multi"),accent:z.string().max(120).default(""),tone:z.string().max(240).default(""),pace:z.number().min(.5).max(2).default(1),emotionalIntensity:z.number().min(0).max(1).default(.35),instructions:z.string().max(2000).default(""),speakerAuthorization:z.enum(["self","licensed","explicit-consent"]),speakerConsentConfirmed:z.literal(true),speakerAttribution:z.string().max(500).default("")}).parse(raw);
+      const checked=localFiles.inspect(input.file,"audio");if(checked.status!=="completed"||!checked.data)throw new Error(checked.blockingIssues[0]??"Reference audio is outside the authorized local audio roots");
+        const source=checked.data.path,inspected=probe(source),stream=inspected.streams.find(({codec_type})=>codec_type==="audio"),duration=Number(inspected.format?.duration);
+      if(!stream||!Number.isFinite(duration)||duration<1)throw new Error("Reference must be a valid audio file at least one second long");
+        const diagnostics=detectAudio(source),silenceSeconds=diagnostics.silence.reduce((total,interval)=>total+Math.max(0,interval.end-interval.start),0);
+        const quality={durationSeconds:duration,sampleRate:stream.sample_rate?Number(stream.sample_rate):undefined,channels:stream.channels,peakDb:diagnostics.peakDb,silenceSeconds};
+      const reference=audioConfigurationStore.importVoiceReferenceAudio(input.id,source);
+        const profile=audioConfigurationStore.saveVoice({...input,provider:"chatterbox",voice:input.id,source:"user-cloned",referenceAudioPath:reference.path,referenceAudioSha256:reference.sha256,referenceAudioQuality:quality});
+        const warnings=[...(quality.peakDb!==undefined&&quality.peakDb>-.5?["Reference audio is near digital clipping; a cleaner recording may improve voice similarity."]:[]),...(silenceSeconds>duration*.25?["Reference audio contains more than 25% detected silence; consider a shorter clean speech sample."]:[])];
+        return response({profile,reference:{...reference,...quality},warnings,originalPreserved:true});
+    }catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+    preview: async(raw:unknown)=>{try{
+        const input=z.strictObject({text:z.string().trim().min(3).max(1200),languageId:z.enum(["pt","en","es","fr"]),profileId:safeId.optional(),exaggeration:z.number().min(0).max(2).optional(),cfgWeight:z.number().min(0).max(1).default(.5),pace:z.number().min(.5).max(2).optional()}).parse(raw);
+      const profile=input.profileId?audioConfigurationStore.getVoice(input.profileId):undefined;
+      if(input.profileId&&!profile)throw new Error(`Voice profile not found: ${input.profileId}`);
+      if(profile&&profile.provider!=="any"&&profile.provider!=="chatterbox")throw new Error("Voice profile belongs to another TTS provider");
+      const audioPromptPath=profile?.source==="user-cloned"?profile.referenceAudioPath:undefined;
+      if(profile?.source==="user-cloned"&&(!audioPromptPath||!profile.referenceAudioSha256||hashFile(audioPromptPath)!==profile.referenceAudioSha256||profile.speakerConsentConfirmed!==true))throw new Error("Voice profile reference or speaker authorization is invalid");
+      const outputDirectory=join(workspace,".studio","voice-library","previews");mkdirSync(outputDirectory,{recursive:true});
+      const file=join(outputDirectory,`${input.profileId??"chatterbox-default"}-${randomUUID()}.wav`);
+        const pace=input.pace??profile?.pace??1;
+        const exaggeration=input.exaggeration??(typeof profile?.emotionalIntensity==="number"?.3+profile.emotionalIntensity*.7:.5);
+        const rawFile=pace===1?file:`${file}.raw.wav`;
+        const workerResult=await chatterboxWorker.synthesize({text:input.text,languageId:input.languageId,output:rawFile,...(audioPromptPath?{audioPromptPath}:{}),exaggeration,cfgWeight:input.cfgWeight});
+        if(pace!==1){run("ffmpeg",["-hide_banner","-nostdin","-y","-i",rawFile,"-map","0:a:0","-af",`atempo=${pace}`,"-c:a","pcm_s16le",file],false,process.env);unlinkSync(rawFile);}
+      const inspected=probe(file),durationSeconds=Number(inspected.format?.duration),stream=inspected.streams.find(({codec_type})=>codec_type==="audio");
+      if(!stream||!Number.isFinite(durationSeconds)||durationSeconds<.2)throw new Error("Generated preview audio failed validation");
+        const diagnostics=detectAudio(file);
+        return response({file,durationSeconds,sampleRate:stream.sample_rate?Number(stream.sample_rate):undefined,sha256:hashFile(file),provider:"chatterbox",model:"multilingual-v3",profileId:input.profileId??null,languageId:input.languageId,pace,exaggeration,cfgWeight:input.cfgWeight,peakDb:diagnostics.peakDb,peakLimited:workerResult.peakLimited??false});
+    }catch(error){return response<null>(null,{status:"failed",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+    profiles:()=>response(audioConfigurationStore.listVoices().filter(profile=>profile.provider==="chatterbox").map(profile=>({...profile,versions:audioConfigurationStore.listVoiceVersions(profile.id)}))),
+    updateProfile:(raw:unknown)=>{try{
+      const input=z.strictObject({id:safeId,expectedVersion:z.number().int().positive(),name:z.string().trim().min(1).max(100),accent:z.string().max(120),tone:z.string().max(240),pace:z.number().min(.5).max(2),emotionalIntensity:z.number().min(0).max(1),instructions:z.string().max(2000)}).parse(raw);
+      const current=audioConfigurationStore.getVoice(input.id);
+      if(!current||current.provider!=="chatterbox")throw new Error(`Chatterbox voice profile not found: ${input.id}`);
+      if(current.version!==input.expectedVersion)throw new Error(`Voice profile changed since it was loaded (current v${current.version}); reload before saving`);
+      const profile=audioConfigurationStore.saveVoice({...current,...input});
+      return response({profile,versions:audioConfigurationStore.listVoiceVersions(profile.id)});
+    }catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+    compareVersions:(id:string,fromVersion:number,toVersion:number)=>{try{return response(audioConfigurationStore.compareVoiceVersions(safeId.parse(id),z.number().int().positive().parse(fromVersion),z.number().int().positive().parse(toVersion)));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
   };
   const projectConfiguration={
     get:(projectId:string)=>{try{const config=getConfig(projectId);const resolved=generalSettings.resolveScopes({profileId:config.productionProfile?.id,profileVersion:config.productionProfile?.version,projectOverrides:config.projectOverrides});if(!resolved.data||resolved.status!=="completed")return response<null>(null,{status:"blocked",blockingIssues:resolved.blockingIssues});return response({projectId,overrides:config.projectOverrides,effective:resolved.data.settings,provenance:resolved.data.provenance,stored:{language:config.language,duration:config.duration,fps:config.fps,videoTemplate:config.videoTemplate,scriptTemplate:config.scriptTemplate,providers:config.providers,visualSource:config.visualSource,captions:config.captions,narrationProcessing:config.narrationProcessing}});}catch(error){return response<null>(null,{status:"failed",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
@@ -1412,7 +1459,7 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
     draft:(projectId:string)=>{try{const draft=readResearchCatalogDraft(projectId);return draft?response(draft):response<null>(null,{status:"failed",blockingIssues:[`Research catalog draft not found for ${projectId}`]});}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
     approve:(input:{projectId:string;catalogId:string;factIds:string[];reviewer:string})=>{try{return response(approveResearchCatalogDraft(input));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
   };
-  const service = {project, production, content, templates, videoTemplates, subtitles, researchCatalogs, configurationRegistries, productionProfiles, projectConfiguration, configurationImpact, generalSettings, backups, audioConfiguration, youtubeConfiguration, timelineStudio, audio, creativeStudio, visualAssets, visualPrompts, visualIntelligence, visualLibrary, visualStudio, batches, providers, quota, render, approval, artifacts, localFiles,
+  const service = {project, production, content, templates, videoTemplates, subtitles, researchCatalogs, configurationRegistries, productionProfiles, projectConfiguration, configurationImpact, generalSettings, backups, audioConfiguration, voiceStudio, youtubeConfiguration, timelineStudio, audio, creativeStudio, visualAssets, visualPrompts, visualIntelligence, visualLibrary, visualStudio, batches, providers, quota, render, approval, artifacts, localFiles,
     subscribe(listener: ProgressListener) { listeners.add(listener); return () => listeners.delete(listener); }};
   return service;
 }

@@ -176,6 +176,21 @@ const server = createServer(async (req, res) => {
       if(method==="PATCH")return send(res,200,{data:app.creativeStudio.scripts.save(id!,{content:String(body.content??""),expectedUpdatedAt:typeof body.expectedUpdatedAt==="string"?body.expectedUpdatedAt:undefined})});
       return send(res,405,{error:"Method not allowed"});}
     if (method === "GET" && url.pathname === "/api/creative/audio") return send(res,200,{data:app.creativeStudio.audio.list({query:url.searchParams.get("query")??undefined})});
+    if (method === "GET" && url.pathname === "/api/voice-studio") return send(res,200,{runtime:await app.voiceStudio.runtime(),profiles:app.voiceStudio.profiles()});
+    if (method === "GET" && url.pathname === "/api/voice-studio/compare") {const id=url.searchParams.get("id")??"",from=Number(url.searchParams.get("from")),to=Number(url.searchParams.get("to"));const result=app.voiceStudio.compareVersions(id,from,to);return send(res,responseStatus(result.status),result);}
+    if (method === "GET" && url.pathname === "/api/voice-studio/audio") {
+      const path=url.searchParams.get("file")??"",checked=app.localFiles.inspect(path,"audio");
+      if(checked.status!=="completed"||!checked.data)return send(res,403,{error:"Voice preview is outside authorized local audio storage"});
+      const file=checked.data.path,stat=statSync(file),range=req.headers.range;
+      if(range){const match=/^bytes=(\d*)-(\d*)$/u.exec(range);if(!match)return send(res,416,{error:"Invalid byte range"});const start=match[1]?Number(match[1]):0,end=match[2]?Math.min(Number(match[2]),stat.size-1):stat.size-1;if(start>=stat.size||end<start){res.writeHead(416,{"Content-Range":`bytes */${stat.size}`});return res.end();}res.writeHead(206,{"Content-Type":"audio/wav","Accept-Ranges":"bytes","Content-Range":`bytes ${start}-${end}/${stat.size}`,"Content-Length":end-start+1,"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});createReadStream(file,{start,end}).pipe(res);return;}
+      res.writeHead(200,{"Content-Type":"audio/wav","Content-Length":stat.size,"Accept-Ranges":"bytes","Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"});createReadStream(file).pipe(res);return;
+    }
+    if ((method === "POST" && ["/api/voice-studio/reference","/api/voice-studio/preview","/api/voice-studio/profile"].includes(url.pathname))) {
+      if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for Voice Studio operations"});
+      const body=await readBody(req);
+      const result=url.pathname.endsWith("/reference")?app.voiceStudio.importReference(body):url.pathname.endsWith("/profile")?app.voiceStudio.updateProfile(body):await app.voiceStudio.preview(body);
+      return send(res,responseStatus(result.status),result);
+    }
     if (method === "POST" && url.pathname === "/api/creative/audio/generate") {
       if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});const body=await readBody(req) as Record<string,unknown>;
       const result=await app.creativeStudio.audio.generate({scriptId:String(body.scriptId??""),provider:String(body.provider??""),voice:typeof body.voice==="string"?body.voice:undefined,language:typeof body.language==="string"?body.language:undefined,model:typeof body.model==="string"?body.model:undefined,voicePreset:typeof body.voicePreset==="string"?body.voicePreset:undefined,instructions:typeof body.instructions==="string"?body.instructions:undefined});return send(res,200,{data:result});}
@@ -452,6 +467,10 @@ const server = createServer(async (req, res) => {
     const prepareJobRetry=/^\/api\/batches\/([a-z0-9-]+)\/jobs\/([a-z0-9-]+)\/prepare-retry$/u.exec(url.pathname);
     if(method==="POST"&&prepareJobRetry){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});
       const result=app.batches.prepareRetry(prepareJobRetry[1]!,prepareJobRetry[2]!);return send(res,responseStatus(result.status),result);}
+    const batchRetryCancelled=/^\/api\/batches\/([a-z0-9-]+)\/retry-cancelled$/u.exec(url.pathname);
+    if(method==="POST"&&batchRetryCancelled){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});
+      const body=await readBody(req) as {jobId?:string};if(!body.jobId)return send(res,400,{error:"A cancelled jobId is required"});
+      const result=app.batches.retryCancelled(batchRetryCancelled[1]!,body.jobId);if(result.status==="completed")startBatchProduction(batchRetryCancelled[1]!);return send(res,responseStatus(result.status),result);}
     const batchRetry=/^\/api\/batches\/([a-z0-9-]+)\/retry-failed$/u.exec(url.pathname);
     if(method==="POST"&&batchRetry){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});const body=await readBody(req) as {jobId?:string};const result=app.batches.retryFailed(batchRetry[1]!,body.jobId);if(result.status==="completed")startBatchProduction(batchRetry[1]!);return send(res,responseStatus(result.status),result);}
     const batchControl=/^\/api\/batches\/([a-z0-9-]+)\/(pause|resume|cancel|approve)$/u.exec(url.pathname);
