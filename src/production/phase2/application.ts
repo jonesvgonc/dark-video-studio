@@ -53,7 +53,7 @@ import { GeneralSettingsStore, generalSettingsSchema, effectiveBatchConcurrency 
 import { analyzeProjectConfigImpact } from "./configuration-impact.ts";
 import { resolveConfigurationInheritance, resetConfigurationOverride } from "./configuration-inheritance.ts";
 import { createSqliteBackup, listSqliteBackups, readSqliteBackup, restoreSqliteBackupIsolated, readSqliteBackupRetention, previewSqliteBackupPrune, pruneSqliteBackups, compareSqliteBackups } from "./safe-backup.ts";
-import { AudioConfigurationStore, voiceProfileSchema, audioPresetSchema } from "./audio-configuration.ts";
+import { AudioConfigurationStore, buildClonedVoiceProfile, voiceProfileSchema, audioPresetSchema } from "./audio-configuration.ts";
 import { authorizeChannelProfileForMetadata, YoutubeConfigurationStore } from "./youtube-configuration.ts";
 import { checkOllama, localProviderDiagnostics, providerChecks } from "./adapters.ts";
 import { createConfigurationBundle, parseConfigurationBundle, previewConfigurationBundle, dependencyKey, configurationBundleReferences } from "./configuration-bundles.ts";
@@ -1160,7 +1160,7 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
         const diagnostics=detectAudio(source),silenceSeconds=diagnostics.silence.reduce((total,interval)=>total+Math.max(0,interval.end-interval.start),0);
         const quality={durationSeconds:duration,sampleRate:stream.sample_rate?Number(stream.sample_rate):undefined,channels:stream.channels,peakDb:diagnostics.peakDb,silenceSeconds};
       const reference=audioConfigurationStore.importVoiceReferenceAudio(input.id,source);
-        const profile=audioConfigurationStore.saveVoice({...input,provider:"chatterbox",voice:input.id,source:"user-cloned",referenceAudioPath:reference.path,referenceAudioSha256:reference.sha256,referenceAudioQuality:quality});
+        const profile=audioConfigurationStore.saveVoice(buildClonedVoiceProfile(input,reference,quality));
         const warnings=[...(quality.peakDb!==undefined&&quality.peakDb>-.5?["Reference audio is near digital clipping; a cleaner recording may improve voice similarity."]:[]),...(silenceSeconds>duration*.25?["Reference audio contains more than 25% detected silence; consider a shorter clean speech sample."]:[])];
         return response({profile,reference:{...reference,...quality},warnings,originalPreserved:true});
     }catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},

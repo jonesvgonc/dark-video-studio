@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { AudioConfigurationStore, voiceProfileSchema } from "../src/production/phase2/audio-configuration.ts";
+import { AudioConfigurationStore, buildClonedVoiceProfile, voiceProfileSchema } from "../src/production/phase2/audio-configuration.ts";
 import { configSchema } from "../src/production/phase2/config.ts";
 import { GpuInferenceCoordinator } from "../src/production/phase2/gpu-inference.ts";
 
@@ -19,6 +19,17 @@ test("Chatterbox cloned voice profiles require explicit speaker authorization",(
     referenceAudioPath:"D:/voice-library/reference.wav",referenceAudioSha256:"a".repeat(64),createdAt:"2026-01-01T00:00:00.000Z",updatedAt:"2026-01-01T00:00:00.000Z"};
   assert.equal(voiceProfileSchema.safeParse(base).success,false);
   assert.equal(voiceProfileSchema.parse({...base,speakerAuthorization:"self",speakerConsentConfirmed:true}).speakerConsentConfirmed,true);
+});
+
+test("Chatterbox reference import consumes the selected file path without persisting it as a profile field",()=>{
+  const profile=buildClonedVoiceProfile({id:"jones-reference-test",name:"Jones reference",language:"multi",accent:"",tone:"",pace:1,
+    emotionalIntensity:.35,instructions:"",speakerAuthorization:"self",speakerConsentConfirmed:true,speakerAttribution:"",
+    file:"E:/AudioAndImage/Voices/JonesVoicePortuguês.mp3"},{path:"E:/voice-library/reference.mp3",sha256:"a".repeat(64)},
+    {durationSeconds:8.2,sampleRate:48_000,channels:2,peakDb:-3,silenceSeconds:.5});
+  assert.equal(Object.hasOwn(profile,"file"),false);
+  assert.equal(profile.referenceAudioPath,"E:/voice-library/reference.mp3");
+  assert.equal(profile.referenceAudioSha256,"a".repeat(64));
+  assert.equal(voiceProfileSchema.parse({...profile,createdAt:"2026-01-01T00:00:00.000Z",updatedAt:"2026-01-01T00:00:00.000Z"}).source,"user-cloned");
 });
 
 test("voice library import copies reference audio by content hash and keeps the original",()=>{

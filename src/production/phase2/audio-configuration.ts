@@ -24,6 +24,16 @@ export const voiceProfileSchema = z.strictObject({
   }
 });
 export type VoiceProfile = z.infer<typeof voiceProfileSchema>;
+export type VoiceReferenceImportFields = Pick<VoiceProfile, "id"|"name"|"language"|"accent"|"tone"|"pace"|"emotionalIntensity"|"instructions"|
+  "speakerAuthorization"|"speakerConsentConfirmed"|"speakerAttribution">;
+export function buildClonedVoiceProfile(input:VoiceReferenceImportFields&{file:string},reference:{path:string;sha256:string},
+  quality:NonNullable<VoiceProfile["referenceAudioQuality"]>):Omit<VoiceProfile,"version"|"createdAt"|"updatedAt">{
+  const profileFields:VoiceReferenceImportFields={id:input.id,name:input.name,language:input.language,accent:input.accent,tone:input.tone,
+    pace:input.pace,emotionalIntensity:input.emotionalIntensity,instructions:input.instructions,speakerAuthorization:input.speakerAuthorization,
+    speakerConsentConfirmed:input.speakerConsentConfirmed,speakerAttribution:input.speakerAttribution};
+  return {...profileFields,provider:"chatterbox",voice:input.id,source:"user-cloned",referenceAudioPath:reference.path,
+    referenceAudioSha256:reference.sha256,referenceAudioQuality:quality};
+}
 export const audioPresetSchema = z.strictObject({id:slug,name:z.string().trim().min(1).max(100),version:z.number().int().positive().default(1),
   options:narrationProcessingOptionsSchema,createdAt:z.string().datetime(),updatedAt:z.string().datetime()});
 export type ConfigurableAudioPreset = z.infer<typeof audioPresetSchema>;
