@@ -2,7 +2,7 @@ import { readFileSync, existsSync, realpathSync, statSync, mkdirSync, readdirSyn
 import { dirname, resolve, relative, isAbsolute, sep, extname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { inflateRawSync } from "node:zlib";
-import { localProductionSchema, directionSchema, allocateMixed, resolveDirection, type LocalProduction } from "./media-direction.ts";
+import { localProductionSchema, directionSchema, allocateMixed, resolvedPresenterDirection, presenterMediaClips, assertUniqueMediaIds, type LocalProduction } from "./media-direction.ts";
 import { workspace, writeJson, probe } from "../io.ts";
 import { inspectVisualFile } from "./visual-assets.ts";
 
@@ -38,7 +38,7 @@ export function resolveLocalProductionFile(file:string) {
   p.clips=p.clips.map(c=>({...c,path:safe(c.path)}));
   if(new Set(p.clips.map(c=>c.id)).size!==p.clips.length)throw new Error("Duplicate media identifiers");
   if(p.mode==="presenter"){
-    p.presenter=safe(p.presenter);if(p.externalAudio)p.externalAudio=safe(p.externalAudio);if(p.script)p.script=safe(p.script);if(p.subtitles)p.subtitles=safe(p.subtitles);
+    p.presenter=safe(p.presenter);if(p.presentedContent)p.presentedContent=safe(p.presentedContent);if(p.externalAudio)p.externalAudio=safe(p.externalAudio);if(p.script)p.script=safe(p.script);if(p.subtitles)p.subtitles=safe(p.subtitles);
     p.direction=directionSchema.parse(p.direction);
   }else if(p.mode==="mixed-continuous"){p.narration=safe(p.narration);if(p.subtitles)p.subtitles=safe(p.subtitles);}
   else if(p.mode==="mixed-segmented"){p.narrations=p.narrations.map(safe);if(p.subtitles)p.subtitles=safe(p.subtitles);}
@@ -47,9 +47,9 @@ export function resolveLocalProductionFile(file:string) {
 
 /** Local inspection only. No provider is initialized or called. */
 export function inspectLocalProduction(p:LocalProduction,fps=30) {
-  const ids=new Set(p.clips.map(c=>c.id));
-  if(ids.size!==p.clips.length)throw new Error("Duplicate media identifiers");
-  const clips=p.clips.map(c=>{const info=inspectVisualFile(c.path);if(!info.valid)throw new Error(info.error);
+  const sourceClips=p.mode==="presenter"?presenterMediaClips(p):p.clips;
+  assertUniqueMediaIds(sourceClips);
+  const clips=sourceClips.map(c=>{const info=inspectVisualFile(c.path);if(!info.valid)throw new Error(info.error);
     return {...c,kind:info.asset.mediaType==="image"?"image" as const:"video" as const,durationSeconds:info.asset.durationSeconds};});
   const seconds=(path:string)=>{const info=probe(path);const stream=info.streams.find(s=>s.codec_type==="audio");
     const n=Number(stream?.duration??info.format?.duration);if(!stream||!Number.isFinite(n)||n<=0)throw new Error("Invalid audio: "+path);return n;};
@@ -63,7 +63,7 @@ export function inspectLocalProduction(p:LocalProduction,fps=30) {
     const sourceFrames=Math.round((info.asset.durationSeconds??0)*fps)-Math.round(p.videoOffsetSeconds*fps);
     const audioSeconds=seconds(p.externalAudio??p.presenter);
     if(p.audioOffsetSeconds<0||audioSeconds+0.1<sourceFrames/fps+p.videoOffsetSeconds+(p.externalAudio?p.audioOffsetSeconds:0))throw new Error("Audio does not cover presenter duration");
-    const resolved=resolveDirection(p.direction,sourceFrames,fps,clips);durationFrames=resolved.at(-1)?.endFrame;segments=resolved.length;
+    const resolved=resolvedPresenterDirection(p,sourceFrames,fps,clips);durationFrames=resolved.at(-1)?.endFrame;segments=resolved.length;
     if(p.script)readOriginalScript(p.script);if(p.subtitles)readTimedSubtitles(p.subtitles);
   }else if(p.mode==="images-to-video"){
     if(clips.some(c=>c.kind!=="image"))throw new Error("Image-driven production requires images");
@@ -83,6 +83,14 @@ export function saveDirectionRevision(projectId:string,raw:unknown,options:{pare
   const id=randomUUID(),record={id,parent:options.parent,source:"imported",createdAt:new Date().toISOString(),
     locked:options.locked??false,approved:options.approved??false,direction};
   writeJson(join(directory,id+".json"),record);return record;
+}
+
+export function listDirectionRevisions(projectId:string) {
+  if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(projectId)||projectId.length>64)throw new Error("Invalid project identifier");
+  const directory=join(workspace,".studio",projectId,"phase2","direction-revisions");
+  if(!existsSync(directory))return [];
+  return readdirSync(directory).filter(name=>/^[a-f0-9-]{36}\.json$/u.test(name)).map(name=>JSON.parse(readFileSync(join(directory,name),"utf8")) as unknown)
+    .sort((a,b)=>String((b as {createdAt?:string}).createdAt??"").localeCompare(String((a as {createdAt?:string}).createdAt??"")));
 }
 
 export function readOriginalScript(file:string) {

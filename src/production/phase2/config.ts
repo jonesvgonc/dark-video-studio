@@ -221,7 +221,7 @@ export function createProject(raw: unknown, configDirectory: string) {
   if(config.localProduction){
     const p=config.localProduction;
     p.clips=p.clips.map(c=>({...c,path:resolve(configDirectory,c.path)}));
-    if(p.mode==="presenter"){p.presenter=resolve(configDirectory,p.presenter);if(p.externalAudio)p.externalAudio=resolve(configDirectory,p.externalAudio);if(p.script)p.script=resolve(configDirectory,p.script);if(p.subtitles)p.subtitles=resolve(configDirectory,p.subtitles);}
+    if(p.mode==="presenter"){p.presenter=resolve(configDirectory,p.presenter);if(p.presentedContent)p.presentedContent=resolve(configDirectory,p.presentedContent);if(p.externalAudio)p.externalAudio=resolve(configDirectory,p.externalAudio);if(p.script)p.script=resolve(configDirectory,p.script);if(p.subtitles)p.subtitles=resolve(configDirectory,p.subtitles);}
     else if(p.mode==="mixed-continuous"){p.narration=resolve(configDirectory,p.narration);if(p.subtitles)p.subtitles=resolve(configDirectory,p.subtitles);}
     else if(p.mode==="mixed-segmented"){p.narrations=p.narrations.map(path=>resolve(configDirectory,path));if(p.subtitles)p.subtitles=resolve(configDirectory,p.subtitles);}
   }

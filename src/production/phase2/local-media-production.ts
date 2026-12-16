@@ -6,7 +6,7 @@ import { ffmpeg, hashFile, probe, writeJson, fingerprint } from "../io.ts";
 import { cachedAsset, original, zeroCost } from "../providers.ts";
 import type { Store } from "../store.ts";
 import type { Config } from "./config.ts";
-import { allocateMixed, resolveDirection, shiftPresenterCues, type ResolvedSegment } from "./media-direction.ts";
+import { allocateMixed, resolvedPresenterDirection, presenterMediaClips, shiftPresenterCues, type ResolvedSegment } from "./media-direction.ts";
 import { inspectVisualFile } from "./visual-assets.ts";
 import { resolveVideoTemplateWithOverrides } from "./video-templates.ts";
 import { readOriginalScript, readTimedSubtitles } from "./local-media-import.ts";
@@ -22,7 +22,7 @@ import { LlmConfigurationError } from "./cloud-llm.ts";
 
 export function localProductionFingerprint(config:Config) {
   const p=config.localProduction;if(!p)return null;
-  const paths=[...p.clips.map(c=>c.path),...(p.mode==="presenter"?[p.presenter,p.externalAudio,p.script,p.subtitles]:
+  const paths=[...p.clips.map(c=>c.path),...(p.mode==="presenter"?[p.presenter,p.presentedContent,p.externalAudio,p.script,p.subtitles]:
     p.mode==="mixed-continuous"?[p.narration,p.subtitles]:p.mode==="mixed-segmented"?[...p.narrations,p.subtitles]:[])].filter((x):x is string=>Boolean(x));
   return [p,paths.map(path=>[path,hashFile(path)]),p.mode==="images-to-video"?config.providers:null];
 }
@@ -44,7 +44,8 @@ export function buildLocalManifest(store:Store,config:Config,output:string):Mani
   const seconds=(path:string,kind:"audio"|"video"="audio")=>{const info=probe(path);
     const stream=info.streams.find(s=>s.codec_type===kind);const n=Number(stream?.duration??info.format?.duration);
     if(!stream||!Number.isFinite(n)||n<=0)throw new Error("Invalid "+kind+" duration: "+path);return n;};
-  const clips=p.clips.map(c=>{
+  const sourceClips=p.mode==="presenter"?presenterMediaClips(p):p.clips;
+  const clips=sourceClips.map(c=>{
     const info=inspectVisualFile(c.path);if(!info.valid)throw new Error(info.error);
     const asset=importFile(c.path,info.asset.mediaType,info.asset.mediaType==="footage");
     const stream=probe(c.path).streams.some(s=>s.codec_type==="audio");
@@ -57,9 +58,9 @@ export function buildLocalManifest(store:Store,config:Config,output:string):Mani
   const addAudio=(path:string,start:number,length:number,offset:number,gain:number)=>{
     if(gain>0&&length>0)audioParts.push({path,start,length,offset,gain});
   };
-  const addScene=(id:string,asset:Asset,start:number,end:number,offset=0)=>{
+  const addScene=(id:string,asset:Asset,start:number,end:number,offset=0,transition?:{type:"crossfade";frames:number})=>{
     scenes.push({id,heading:id,label:id,visual:"earth",direction:"Imported media",narration:[],claimIds:[],sourceIds:[],
-      startFrame:start,durationFrames:end-start,transition:{type:"crossfade",frames:0},visualAssetId:asset.id,visualAssetIds:[asset.id],
+      startFrame:start,durationFrames:end-start,transition:transition??{type:"crossfade",frames:0},visualAssetId:asset.id,visualAssetIds:[asset.id],
       ...(asset.kind==="footage"?{mediaClip:{sourceStartFrame:offset}}:{})});
   };
   if(p.mode==="presenter"){
@@ -71,7 +72,7 @@ export function buildLocalManifest(store:Store,config:Config,output:string):Mani
     const offset=p.externalAudio?p.audioOffsetSeconds:0;
     if(offset<0||offset+p.videoOffsetSeconds+sourceFrames/fps>seconds(audioPath)+.1)throw new Error("Audio and presenter duration differ; configure synchronization explicitly");
     narrationAsset=importFile(audioPath,"narration");
-    segments=resolveDirection(p.direction,sourceFrames,fps,clips.map(({clip,hasAudio})=>({id:clip.id,kind:clip.kind,durationSeconds:clip.durationSeconds,hasAudio})) );
+    segments=resolvedPresenterDirection(p,sourceFrames,fps,clips.map(({clip,hasAudio})=>({id:clip.id,kind:clip.kind,durationSeconds:clip.durationSeconds,hasAudio})) );
     segments=segments.map(s=>({...s,sourceStartFrame:s.sourceStartFrame+start}));
     total=segments.at(-1)?.endFrame??sourceFrames;
     for(const s of segments){
@@ -80,7 +81,7 @@ export function buildLocalManifest(store:Store,config:Config,output:string):Mani
       const mediaGain=c?.clip.audioEnabled===false?0:c?.clip.gain??s.mediaGain;
       if(c?.hasAudio&&mediaGain>0)addAudio(c.clip.path,s.startFrame,s.endFrame-s.startFrame,s.mediaStartFrame,mediaGain);
       addScene("presentation-"+scenes.length,s.layout==="PresenterFullscreen"?presenter:c?.asset??presenter,s.startFrame,s.endFrame,
-        s.layout==="PresenterFullscreen"?s.sourceStartFrame:s.mediaStartFrame);
+        s.layout==="PresenterFullscreen"?s.sourceStartFrame:s.mediaStartFrame,{type:"crossfade",frames:s.transition==="fade"?s.fadeFrames:0});
     }
     segments=segments.map(s=>({...s,mediaId:clips.find(c=>c.clip.id===s.mediaId)?.asset.id}));
   }else{
@@ -132,7 +133,8 @@ export function buildLocalManifest(store:Store,config:Config,output:string):Mani
   mkdirSync(output,{recursive:true});
   if(scriptRecord&&script)writeJson(join(output,"presenter-script.json"),{artifact:scriptRecord,sourcePath:p.mode==="presenter"?p.script:undefined,...script});
   writeJson(join(output,"local-media-timeline.json"),{id:fingerprint([scenes,segments,total]),durationFrames:total,scenes,segments,
-    sourceHashes:p.clips.map(c=>[c.path,hashFile(c.path)])});
+    sourceHashes:sourceClips.map(c=>[c.path,hashFile(c.path)])});
+  if(p.mode==="presenter")writeJson(join(output,"presenter-production.json"),p);
   return manifest;
 }
 

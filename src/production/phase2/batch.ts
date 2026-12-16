@@ -18,7 +18,7 @@ import type { LocalProduction } from "./media-direction.ts";
 
 export function resolveBatchMediaPaths(p:LocalProduction,base:string):LocalProduction {
   const clips=p.clips.map(c=>({...c,path:resolve(base,c.path)}));
-  if(p.mode==="presenter")return {...p,clips,presenter:resolve(base,p.presenter),
+  if(p.mode==="presenter")return {...p,clips,presenter:resolve(base,p.presenter),...(p.presentedContent?{presentedContent:resolve(base,p.presentedContent)}:{}),
     ...(p.externalAudio?{externalAudio:resolve(base,p.externalAudio)}:{}),...(p.script?{script:resolve(base,p.script)}:{}),
     ...(p.subtitles?{subtitles:resolve(base,p.subtitles)}:{})};
   if(p.mode==="mixed-continuous")return {...p,clips,narration:resolve(base,p.narration),...(p.subtitles?{subtitles:resolve(base,p.subtitles)}:{})};

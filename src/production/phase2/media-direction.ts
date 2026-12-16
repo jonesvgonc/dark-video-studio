@@ -1,11 +1,11 @@
 import { z } from "zod";
 
-export const layouts=["PresenterFullscreen","MediaFullscreen","CircularOverlayRight","CircularOverlayLeft","SplitScreen","PictureInPicture"] as const;
+export const layouts=["PresenterFullscreen","MediaFullscreen","BottomRight","BottomLeft","TopRight","TopLeft","CenterRight","CenterLeft","TopCenter","BottomCenter","CircularOverlayRight","CircularOverlayLeft","SplitScreen","PictureInPicture","CustomPosition"] as const;
 const unit=z.number().min(0).max(1);
 export const overlaySchema=z.strictObject({
   shape:z.enum(["circle","rectangle","rounded"]).default("circle"),
   position:z.enum(["top-left","top-right","bottom-left","bottom-right","custom"]).default("bottom-right"),
-  size:z.number().min(.05).max(.9).default(.28),x:unit.default(.5),y:unit.default(.5),
+  size:z.number().min(.05).max(.9).default(.28),width:unit.optional(),height:unit.optional(),x:unit.default(.5),y:unit.default(.5),
   marginX:unit.default(.05),marginY:unit.default(.05),border:z.boolean().default(true),
   borderColor:z.string().regex(/^#[0-9a-fA-F]{6}$/).default("#ffffff"),borderWidth:unit.default(.003),
   radius:unit.default(.04),shadow:z.boolean().default(true),opacity:unit.default(1),
@@ -23,6 +23,8 @@ export const takeoverSchema=z.strictObject({at:z.number().nonnegative(),mediaId:
   start:z.number().nonnegative().default(0),end:z.number().positive(),gain:z.number().min(0).max(2).default(1)});
 export const directionSchema=z.strictObject({version:z.literal(1),timeDomain:z.literal("presenterSourceSeconds"),
   segments:z.array(directionSegmentSchema).default([]),takeovers:z.array(takeoverSchema).default([])});
+export const presenterFixedLayoutSchema=z.strictObject({layout:z.enum(layouts).default("BottomRight"),overlay:overlaySchema.prefault({}),
+  presenterGain:z.number().min(0).max(2).default(1),mediaGain:z.number().min(0).max(2).default(.1)});
 export type Direction=z.output<typeof directionSchema>;
 export type Overlay=z.output<typeof overlaySchema>;
 export type Layout=typeof layouts[number];
@@ -62,8 +64,16 @@ export function resolveDirection(direction:Direction,sourceFrames:number,fps:num
     const b=boundaries[i+1];if(b===undefined)break;
     const s=segments.find(s=>s.a<=a&&s.b>=b);
     const id=s?.mediaId;const layout=s?.layout??"PresenterFullscreen";
-    const overlay=overlaySchema.parse({position:layout==="CircularOverlayLeft"?"bottom-left":"bottom-right",
-      shape:layout==="PictureInPicture"?"rounded":"circle",...s?.overlay});
+    const layoutPosition:Record<string,Overlay["position"]>={
+      BottomRight:"bottom-right",BottomLeft:"bottom-left",TopRight:"top-right",TopLeft:"top-left",
+      CenterRight:"custom",CenterLeft:"custom",TopCenter:"custom",BottomCenter:"custom",CustomPosition:"custom",
+    };
+    const defaults:Partial<Overlay>=layout==="CircularOverlayLeft"?{position:"bottom-left",shape:"circle"}:
+      layout==="CircularOverlayRight"?{position:"bottom-right",shape:"circle"}:
+      layout==="PictureInPicture"?{position:"bottom-right",shape:"rounded"}:
+      layoutPosition[layout]?{position:layoutPosition[layout]}:{};
+    const positions:Partial<Record<string,{x:number;y:number}>>={CenterRight:{x:.82,y:.5},CenterLeft:{x:.18,y:.5},TopCenter:{x:.5,y:.12},BottomCenter:{x:.5,y:.88}};
+    const overlay=overlaySchema.parse({...defaults,...positions[layout],...s?.overlay});
     const base=s?frame(s.mediaStart):0;
     const offset=s?.playback==="continuous"?a:s?.playback==="explicit"?a-s.a:(elapsed.get(id??"")??0);
     const mediaStart=base+offset;
@@ -104,6 +114,9 @@ export const mixedClipSchema=z.strictObject({id:z.string().min(1),path:z.string(
   duration:z.number().positive().optional(),weight:z.number().positive().default(1),
   gain:z.number().min(0).max(2).optional(),audioEnabled:z.boolean().default(true)});
 export type MixedClip=z.output<typeof mixedClipSchema>;
+export function assertUniqueMediaIds(clips:readonly Pick<MixedClip,"id">[]) {
+  if(new Set(clips.map(c=>c.id)).size!==clips.length)throw new Error("Duplicate media identifiers");
+}
 export const localProductionSchema=z.discriminatedUnion("mode",[
   z.strictObject({mode:z.literal("images-to-video"),clips:z.array(mixedClipSchema.extend({description:z.string().trim().min(1).max(2000).optional()})).min(1),
     vision:z.strictObject({endpoint:z.string().url(),model:z.string().min(1),authorized:z.boolean().default(false)}).optional(),
@@ -113,12 +126,28 @@ export const localProductionSchema=z.discriminatedUnion("mode",[
     conflict:z.enum(["review","extend"]).default("review"),subtitles:z.string().optional()}),
   z.strictObject({mode:z.literal("mixed-segmented"),narrations:z.array(z.string().min(1)).min(1),clips:z.array(mixedClipSchema).min(1),
     narrationGain:z.number().min(0).max(2).default(1),videoGain:z.number().min(0).max(2).default(1),subtitles:z.string().optional()}),
-  z.strictObject({mode:z.literal("presenter"),presenter:z.string().min(1),externalAudio:z.string().optional(),
+  z.strictObject({mode:z.literal("presenter"),presenter:z.string().min(1),presentedContent:z.string().min(1).optional(),externalAudio:z.string().optional(),
     audioOffsetSeconds:z.number().default(0),videoOffsetSeconds:z.number().nonnegative().default(0),
-    clips:z.array(mixedClipSchema).default([]),direction:directionSchema,
+    clips:z.array(mixedClipSchema).default([]),direction:directionSchema.default({version:1,timeDomain:"presenterSourceSeconds",segments:[],takeovers:[]}),
+    directionMode:z.enum(["fixed-layout","manual","live","script","file","ai","hybrid"]).default("fixed-layout"),
+    fixedLayout:presenterFixedLayoutSchema.prefault({}),
+    mediaPlayback:z.enum(["continuous","pause-when-hidden","explicit"]).default("continuous"),
+    durationPolicy:z.enum(["presenter","presented-content","longest","hold-last","hide-after-end","explicit-trim"]).default("presenter"),
     narrationGain:z.number().min(0).max(2).default(1),script:z.string().optional(),subtitles:z.string().optional()}),
 ]);
 export type LocalProduction=z.output<typeof localProductionSchema>;
+export function presenterMediaClips(p:Extract<LocalProduction,{mode:"presenter"}>) {
+  if(!p.presentedContent||p.clips.some(c=>c.path===p.presentedContent))return p.clips;
+  return [...p.clips,{id:"presented-content",path:p.presentedContent,trimStart:0,weight:1,audioEnabled:true}];
+}
+export function resolvedPresenterDirection(p:Extract<LocalProduction,{mode:"presenter"}>,sourceFrames:number,fps:number,media:MediaInfo[]) {
+  if(p.direction.segments.length)return resolveDirection(p.direction,sourceFrames,fps,media);
+  const layout=p.fixedLayout.layout;
+  const segment={start:0,end:sourceFrames/fps,layout,
+    ...(!["PresenterFullscreen"].includes(layout)?{mediaId:presenterMediaClips(p).find(c=>c.id==="presented-content")?.id??p.clips[0]?.id}:{}),
+    playback:p.mediaPlayback,overlay:p.fixedLayout.overlay,narrationGain:p.fixedLayout.presenterGain,mediaGain:p.fixedLayout.mediaGain};
+  return resolveDirection(directionSchema.parse({version:1,timeDomain:"presenterSourceSeconds",segments:[segment],takeovers:[]}),sourceFrames,fps,media);
+}
 export type MixedSlice={clipId:string;startFrame:number;endFrame:number;sourceStartFrame:number;gain:number;narrationIndex?:number};
 export function allocateMixed(clips:(MixedClip & {kind:"image"|"video";durationSeconds?:number})[],fps:number,
   narrationFrames:number[],mode:"continuous"|"segmented",videoGain:number,conflict:"review"|"extend"="review") {

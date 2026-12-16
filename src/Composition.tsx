@@ -157,12 +157,17 @@ function PresenterLayer({segment,asset}:{segment:ResolvedSegment;asset:Asset}) {
   const diameter=Math.min(width*o.size,height*(1-2*o.marginY),width*(1-2*o.marginX));
   if(diameter<=0)return null;
   const circle=segment.layout.startsWith("Circular")||o.shape==="circle";
-  const w=split?width/2:diameter;
-  const h=split?height:circle?diameter:diameter*9/16;
-  const left=split?(o.position.endsWith("left")?0:width/2):o.position==="custom"?Math.min(width-w,Math.max(0,o.x*width-w/2)):
-    o.position.endsWith("left")?width*o.marginX:width-width*o.marginX-w;
-  const top=split?0:o.position==="custom"?Math.min(height-h,Math.max(0,o.y*height-h/2)):
-    o.position.startsWith("top")?height*o.marginY:height-height*o.marginY-h;
+  const w=split?width/2:o.width?width*o.width:diameter;
+  const h=split?height:o.height?height*o.height:circle?diameter:diameter*9/16;
+  const position=segment.layout==="CenterRight"?"custom":segment.layout==="CenterLeft"?"custom":
+    segment.layout==="TopCenter"?"custom":segment.layout==="BottomCenter"?"custom":
+    segment.layout==="CustomPosition"?"custom":o.position;
+  const defaultPoint:Record<string,{x:number;y:number}>={CenterRight:{x:.82,y:.5},CenterLeft:{x:.18,y:.5},TopCenter:{x:.5,y:.12},BottomCenter:{x:.5,y:.88}};
+  const point=defaultPoint[segment.layout]??{x:o.x,y:o.y};
+  const left=split?(o.position.endsWith("left")?0:width/2):position==="custom"?Math.min(width-w,Math.max(0,point.x*width-w/2)):
+    position.endsWith("left")?width*o.marginX:position.endsWith("right")?width-width*o.marginX-w:(width-w)/2;
+  const top=split?0:position==="custom"?Math.min(height-h,Math.max(0,point.y*height-h/2)):
+    position.startsWith("top")?height*o.marginY:position.startsWith("bottom")?height-height*o.marginY-h:(height-h)/2;
   const opacity=segment.transition==="fade"&&segment.fadeFrames>0?Math.min(1,(frame+1)/segment.fadeFrames):1;
   return <div style={{position:"absolute",left,top,width:w,height:h,overflow:"hidden",opacity:opacity*o.opacity,
     borderRadius:split?0:circle?"50%":o.shape==="rounded"?o.radius*width:0,

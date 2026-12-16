@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { allocateMixed, directionSchema, localProductionSchema, resolveDirection, shiftPresenterCues, sourceToOutputFrame } from "../src/production/phase2/media-direction.ts";
+import { allocateMixed, assertUniqueMediaIds, directionSchema, localProductionSchema, presenterMediaClips, resolvedPresenterDirection, resolveDirection, shiftPresenterCues, sourceToOutputFrame } from "../src/production/phase2/media-direction.ts";
 
 const clip=(id:string,kind:"image"|"video",durationSeconds=10)=>({id,path:id,kind,durationSeconds,trimStart:0,weight:1,audioEnabled:true});
 test("continuous allocation preserves video length and exact frame total",()=>{
@@ -40,4 +40,43 @@ test("left circular layout defaults to the left and picture-in-picture is rounde
     {start:1,end:2,layout:"PictureInPicture",mediaId:"image"}]});
   const segments=resolveDirection(direction,60,30,[{id:"image",kind:"image"}]);
   assert.equal(segments[0]!.overlay.position,"bottom-left");assert.equal(segments[1]!.overlay.shape,"rounded");
+});
+
+test("fixed presenter layout supports the full preset set and direct presented video input",()=>{
+  const presenter=localProductionSchema.parse({mode:"presenter",presenter:"presenter.mp4",presentedContent:"screen.mp4",
+    direction:{version:1,timeDomain:"presenterSourceSeconds",segments:[],takeovers:[]},fixedLayout:{layout:"BottomRight"}});
+  assert.equal(presenter.mode,"presenter");
+  if(presenter.mode!=="presenter")throw new Error("Expected presenter production");
+  const clips=presenterMediaClips(presenter);
+  assert.equal(clips.length,1);assert.equal(clips[0]!.id,"presented-content");assert.equal(clips[0]!.path,"screen.mp4");
+  const resolved=resolvedPresenterDirection(presenter,300,30,[{id:"presented-content",kind:"video",durationSeconds:10}]);
+  assert.equal(resolved.length,1);assert.equal(resolved[0]!.layout,"BottomRight");assert.equal(resolved[0]!.mediaId,"presented-content");
+  assert.equal(resolved[0]!.overlay.position,"bottom-right");assert.equal(resolved[0]!.overlay.size,.28);
+});
+
+test("presenter-only fixed layout does not require media or a direction timeline",()=>{
+  const presenter=localProductionSchema.parse({mode:"presenter",presenter:"presenter.mp4"});
+  if(presenter.mode!=="presenter")throw new Error("Expected presenter production");
+  assert.equal(presenter.directionMode,"fixed-layout");
+  assert.equal(presenter.fixedLayout.layout,"BottomRight");
+  const resolved=resolvedPresenterDirection({...presenter,fixedLayout:{...presenter.fixedLayout,layout:"PresenterFullscreen"}},90,30,[]);
+  assert.equal(resolved[0]!.layout,"PresenterFullscreen");
+  assert.equal(resolved[0]!.endFrame,90);
+});
+
+test("direct presented-content clip identifiers are validated against the resolved clip list",()=>{
+  const presenter=localProductionSchema.parse({mode:"presenter",presenter:"presenter.mp4",presentedContent:"content.mp4"});
+  if(presenter.mode!=="presenter")throw new Error("Expected presenter production");
+  const clips=presenterMediaClips(presenter);
+  assert.equal(clips.length,1);
+  assert.doesNotThrow(()=>assertUniqueMediaIds(clips));
+  assert.throws(()=>assertUniqueMediaIds([...clips,...clips]),/Duplicate media identifiers/u);
+});
+
+test("all presenter position presets resolve to bounded normalized focal positions",()=>{
+  const names=["BottomRight","BottomLeft","TopRight","TopLeft","CenterRight","CenterLeft","TopCenter","BottomCenter","CustomPosition"] as const;
+  const direction=directionSchema.parse({version:1,timeDomain:"presenterSourceSeconds",segments:names.map((layout,index)=>({start:index,end:index+1,layout,mediaId:"video"}))});
+  const resolved=resolveDirection(direction,270,30,[{id:"video",kind:"video",durationSeconds:10}]);
+  assert.equal(resolved.length,names.length);
+  for(const segment of resolved){assert.ok(segment.overlay.x>=0&&segment.overlay.x<=1);assert.ok(segment.overlay.y>=0&&segment.overlay.y<=1);}
 });

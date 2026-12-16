@@ -59,8 +59,9 @@ import { checkOllama, localProviderDiagnostics, providerChecks } from "./adapter
 import { createConfigurationBundle, parseConfigurationBundle, previewConfigurationBundle, dependencyKey, configurationBundleReferences } from "./configuration-bundles.ts";
 import { ConfigurationRegistryStateStore, configurationRegistryKindSchema } from "./configuration-registry-state.ts";
 import { cloudCredentialStatus, discoverCloudModels, LocalLlmQuotaLedger, type CloudLlmProvider } from "./cloud-llm.ts";
-import { inspectLocalProduction, resolveLocalProductionFile, saveDirectionRevision } from "./local-media-import.ts";
+import { inspectLocalProduction, resolveLocalProductionFile, readOriginalScript, saveDirectionRevision, listDirectionRevisions } from "./local-media-import.ts";
 import { localProductionSchema } from "./media-direction.ts";
+import {alignPresenterDirection,parsePresenterDirectionScript} from "./presenter-script-direction.ts";
 
 export type ValidationError = { path: string; code: string; message: string };
 export type ResourceEstimate = { provider: string; operation: string; requests: number; basis: string };
@@ -156,17 +157,27 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
   };
   const production = {
     localMedia:{validate:(file:string)=>{try{inspectLocalFile(file,"all");const p=resolveLocalProductionFile(file);
-      const paths=[...p.clips.map(c=>c.path),...(p.mode==="presenter"?[p.presenter,p.externalAudio,p.script,p.subtitles]:
+      const paths=[...p.clips.map(c=>c.path),...(p.mode==="presenter"?[p.presenter,p.presentedContent,p.externalAudio,p.script,p.subtitles]:
         p.mode==="mixed-continuous"?[p.narration,p.subtitles]:p.mode==="mixed-segmented"?[...p.narrations,p.subtitles]:[])];
       for(const path of paths)if(path)inspectLocalFile(path,"all");
         inspectLocalProduction(p);return response(p);}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
       inspectConfig:(p:import("./media-direction.ts").LocalProduction)=>{try{
-        const paths=[...p.clips.map(c=>c.path),...(p.mode==="presenter"?[p.presenter,p.externalAudio,p.script,p.subtitles]:
+        const paths=[...p.clips.map(c=>c.path),...(p.mode==="presenter"?[p.presenter,p.presentedContent,p.externalAudio,p.script,p.subtitles]:
           p.mode==="mixed-continuous"?[p.narration,p.subtitles]:p.mode==="mixed-segmented"?[...p.narrations,p.subtitles]:[])];
         for(const path of paths)if(path)inspectLocalFile(path,"all");
         return response(inspectLocalProduction(p));
       }catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
-      saveDirection:saveDirectionRevision,schema:localProductionSchema},
+      saveDirection:saveDirectionRevision,listDirection:listDirectionRevisions,schema:localProductionSchema,
+      alignScript:(input:{presenterVideo:string;scriptFile?:string;scriptText?:string;language?:"auto"|"pt"|"en"|"es"})=>{try{
+        const presenter=inspectLocalFile(input.presenterVideo,"video");if(!presenter.valid)throw new Error("Invalid presenter video: "+input.presenterVideo);
+        const checkedScript=input.scriptFile?inspectLocalFile(input.scriptFile,"script"):undefined;if(checkedScript&&!checkedScript.valid)throw new Error("Invalid presenter script file: "+input.scriptFile);
+        const scriptText=input.scriptText?.trim()||(checkedScript?.valid?readOriginalScript(checkedScript.path).original:"");
+        if(!scriptText)throw new Error("Presenter script text or an imported script file is required");
+        const parsed=parsePresenterDirectionScript(scriptText);const transcription=transcribeAudio(input.presenterVideo,input.language??"auto");
+        const duration=Number(probe(presenter.path).format?.duration??0);if(!Number.isFinite(duration)||duration<=0)throw new Error("Could not determine presenter video duration");
+        return response({...alignPresenterDirection(parsed,transcription.words,duration),parse:parsed,transcription:{language:transcription.language,wordCount:transcription.words.length,durationMs:transcription.durationMs}});
+      }catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+    },
     capabilities: () => response({
       modes:[
         {id:"idea-to-video",name:"Ideia para vídeo",inputs:["topic"],outputs:["research","script","storyboard","visual-assets","narration-audio","subtitles","preview-video","final-video"]},
@@ -176,7 +187,7 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
         {id:"mixed-continuous",name:"Mixed media · continuous narration",inputs:["local-media-manifest"],outputs:["preview-video","final-video"],defaultVisualPolicy:"ImportedAssetsOnly"},
         {id:"images-to-video",name:"Images to complete video",inputs:["local-media-manifest"],outputs:["preview-video","final-video"],defaultVisualPolicy:"ImportedAssetsOnly"},
         {id:"mixed-segmented",name:"Mixed media · segmented narration",inputs:["local-media-manifest"],outputs:["preview-video","final-video"],defaultVisualPolicy:"ImportedAssetsOnly"},
-        {id:"presenter",name:"Presenter Video Production",inputs:["local-media-manifest"],outputs:["preview-video","final-video"],defaultVisualPolicy:"ImportedAssetsOnly"},
+        {id:"presenter",name:"Presenter Video Production",inputs:["presenter-video","presented-content-video?","presenter-script?","external-audio?"],outputs:["preview-video","final-video"],defaultVisualPolicy:"ImportedAssetsOnly"},
         {id:"audio-prompts",name:"Áudio + prompts visuais",inputs:["audio","visual-prompts"],outputs:["transcription","storyboard","visual-assets","subtitles","preview-video","final-video"]},
         {id:"script-audio",name:"Roteiro + áudio",inputs:["script","audio"],outputs:["transcription","alignment","storyboard","visual-assets","subtitles","preview-video","final-video"]},
         {id:"standalone",name:"Gerador independente",inputs:["topic?","script?","audio?"],outputs:[...outputTargets]},

@@ -424,5 +424,5 @@ Details: [PHASE_3_10_1_TASK_MATRIX.md](PHASE_3_10_1_TASK_MATRIX.md). Do not mark
 
 - [x] Implement clean output with explicit audience text and independent subtitles.
 - [x] Render local mixed continuous, segmented, image-driven and presenter validation videos.
-- [ ] Complete outstanding coverage and owner acceptance listed in [3.10.3](PHASE_3_10_3_TASK_MATRIX.md) and [3.10.4.1](PHASE_3_10_4_1_TASK_MATRIX.md).
+- [ ] Complete outstanding coverage and owner acceptance listed in [3.10.3](PHASE_3_10_3_TASK_MATRIX.md) and the [Presenter Studio matrix](PRESENTER_STUDIO_TASK_MATRIX.md).
 - [ ] Restore private research catalogs in the test environment to rerun the full regression suite.
