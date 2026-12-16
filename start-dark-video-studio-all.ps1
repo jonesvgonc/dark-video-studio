@@ -93,7 +93,12 @@ foreach ($service in $required) {
   if (-not $ok) { $failures += $service.Name }
 }
 Save-State
-if (-not (Test-Endpoint 'http://127.0.0.1:5173/')) { throw 'UI is not ready; browser was not opened.' }
+$uiReady = $false
+for ($attempt = 0; $attempt -lt 10; $attempt++) {
+  if (Test-Endpoint 'http://127.0.0.1:5173/') { $uiReady = $true; break }
+  Start-Sleep -Seconds 1
+}
+if (-not $uiReady) { throw 'UI is not ready after 10 seconds; browser was not opened.' }
 Start-Process 'http://127.0.0.1:5173/'
 Write-Host "Opened http://127.0.0.1:5173/" -ForegroundColor Green
 Write-Host "Launcher state: $stateFile"

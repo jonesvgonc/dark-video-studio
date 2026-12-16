@@ -71,6 +71,7 @@ Details: [PHASE_3_10_TASK_MATRIX.md](PHASE_3_10_TASK_MATRIX.md). No Phase 4 work
 - [x] Test the stage runner and SQLite journal for retry, continuation, artifact recovery, cancellation and approval pauses.
 - [x] Verify project creation and listing, stage dependency resolution, and project export against the assembled stage registry.
 - [x] Test catalog research, three-language scripts, storyboard references, mock search substitution and rejection of invented model evidence.
+- [x] Separate optional web research from source-required script validation: opinions, explainers, tutorials, storytelling, Shorts, Top 10 and general templates can proceed with candidate-context warnings; news and historical templates retain factual evidence gates. Added legacy-template policy coverage for CrazyDev Opinion and a historical blocking regression.
 - [x] Verify provider discovery from the CLI and document opt-in configuration.
 - [x] Test incremental visual assets, measured eSpeak narration, SRT and VTT, the ducked mix and frame allocation.
 - [x] Test composition and both approval gates in the package integration fixture. Verify all required package files.

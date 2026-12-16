@@ -22,7 +22,7 @@ import { unloadOllamaModel } from "./adapters.ts";
 import { generateYouTubeMetadataCopy } from "./llm-content.ts";
 import { AwaitingApproval, type Journal, type Registry } from "./runner.ts";
 import { buildProductionReport } from "./production-report.ts";
-import { exportScriptContent, generateTemplateScript, resolveTemplate, type ScriptTemplate } from "./script-templates.ts";
+import { effectiveResearchRequirements, exportScriptContent, generateTemplateScript, resolveTemplate, type ScriptTemplate } from "./script-templates.ts";
 import { resolveVideoTemplateWithOverrides } from "./video-templates.ts";
 import { mapImportedVisuals, visualImportManifestSchema, type VisualImportManifest } from "./visual-assets.ts";
 import { fromStoryboard, importVisualPrompts, loadVisualPrompts, resolveVisualPrompt, saveVisualPrompts,
@@ -36,7 +36,7 @@ type Value<T> = { value: T; files?: string[] };
 type Exports = ReturnType<ReturnType<typeof packageFiles>["export"]>;
 export function generatedScriptLengthBlocker(draft:Pick<Draft,"origin"|"durationAssessment">){
   if(draft.origin!=="generated"||!draft.durationAssessment.recommendShorterVideo)return undefined;
-  return `Generated script estimates ${draft.durationAssessment.estimatedSeconds}s for a ${draft.durationAssessment.targetSeconds}s target. Add meaningful reviewed evidence or choose a shorter duration; narration and visual production were not started.`;
+  return `Generated script estimates ${draft.durationAssessment.estimatedSeconds}s for a ${draft.durationAssessment.targetSeconds}s target. Add meaningful topic context or choose a shorter duration; narration and visual production were not started.`;
 }
 export function scriptProvenanceNote(origin:Draft["origin"]){
   if(origin==="user-provided")return "User-provided script; not independently fact-checked by this production.";
@@ -104,7 +104,7 @@ const detectedLanguage = (transcription: AudioTranscription, fallback: Config["l
   return code === "en" || code === "es" ? code : "pt";
 };
 function selectedScriptTemplate(config: Config, output: string): ScriptTemplate | undefined {
-  const id = config.scriptTemplate.templateId;
+  const id = config.scriptTemplate.templateId ?? (!config.inputs.script ? "custom" : undefined);
   if (!id || config.inputs.narrationAudio) return undefined;
   let version = config.scriptTemplate.version;
   const generated = join(output, "script.json");
@@ -120,9 +120,11 @@ export function scriptNeedsResearch(config: Config, output: string) {
   const template = selectedScriptTemplate(config, output);
   if (config.inputs.script && !(template && config.scriptTemplate.reviseInput)) return alreadyReviewed;
   if (!template) return !config.inputs.script;
-  return template.researchRequirements.mode === "required" || template.researchRequirements.factualClaimsRequireSources ||
-    (template.researchRequirements.mode === "optional" &&
-    (alreadyReviewed || discoverResearchCatalogTopics(config.topic,config.catalog).length>0));
+  const requirements=effectiveResearchRequirements(template);
+  if (requirements.mode === "none") return false;
+  if (requirements.mode === "required" || requirements.factualClaimsRequireSources) return true;
+  const externalSearchEnabled=config.providers.search !== "catalog" || config.providers.researchSearchFallback !== "disabled";
+  return alreadyReviewed || externalSearchEnabled || discoverResearchCatalogTopics(config.topic,config.catalog).length>0;
 }
 const importedStoryboardSchema = z.array(z.object({id: safeId, narration: z.array(z.string().trim().min(1)).min(1),
   heading: z.string().min(1), sourceIds: z.array(safeId).default([]), claimIds: z.array(safeId).default([])}).passthrough()).min(1);
@@ -204,12 +206,14 @@ export const registry: Registry<Context, Output> = {
     },
   },
   "research-validation": {
-    version: 2, deps: ["research"],
-    inputs: ({ config }) => [config.duration, config.researchReviewPolicy, config.researchAssessment],
-    run: ({ config }, get) => ({ value: validateResearch(config, get("research").value) }),
+    version: 3, deps: ["research"],
+    inputs: ({ config, output }) => {const template=selectedScriptTemplate(config,output);return [config.duration, config.researchReviewPolicy,
+      config.researchAssessment,template?effectiveResearchRequirements(template):{mode:"required",factualClaimsRequireSources:true}];},
+    run: ({ config, output }, get) => {const template=selectedScriptTemplate(config,output);
+      return {value:validateResearch(config,get("research").value,template?effectiveResearchRequirements(template):{mode:"required",factualClaimsRequireSources:true})};},
   },
   script: {
-    version: 7, deps: ({config, output}) => {
+    version: 8, deps: ({config, output}) => {
       if (config.inputs.narrationAudio) return ["transcription", "alignment"];
       const template = selectedScriptTemplate(config, output);
       if (config.inputs.script && !(template && config.scriptTemplate.reviseInput)) {
@@ -610,7 +614,7 @@ export const registry: Registry<Context, Output> = {
           summary: copy[config.language], origin: "reviewed-research" as const})) : script.sections.flatMap(({facts, paragraphs, sourceIds}) =>
           facts.map((id) => ({id, sourceIds, summary: paragraphs.join(" "), origin: script.origin === "transcribed-audio"
             ? "transcribed-audio" as const : script.origin === "existing-project" ? "restored-project-script" as const : "user-provided-script" as const}))),
-        researchPolicy: selectedScriptTemplate(config, output)?.researchRequirements ?? {
+        researchPolicy: selectedScriptTemplate(config, output) ? effectiveResearchRequirements(selectedScriptTemplate(config, output)!) : {
           mode: script.origin === "generated" ? "required" : "none", factualClaimsRequireSources: script.origin === "generated"},
         script: script.sections.flatMap(({ paragraphs }) => paragraphs).join("\n\n"),
         scriptOrigin: script.origin ?? "generated",
@@ -816,7 +820,8 @@ export const registry: Registry<Context, Output> = {
         sources: evidence?.sources.map(({accessedOn, ...rest}) => ({...rest, reviewedOn: accessedOn})) ?? [],
         claims: evidence?.narrativeFacts.map(({id, copy, sourceIds: ids}) => ({id, sourceIds: ids,
           summary: copy[config.language], origin: "reviewed-research" as const})) ?? [],
-        researchPolicy: selectedScriptTemplate(config, context(config, store, format).output)?.researchRequirements ?? {
+        researchPolicy: selectedScriptTemplate(config, context(config, store, format).output)
+          ? effectiveResearchRequirements(selectedScriptTemplate(config, context(config, store, format).output)!) : {
           mode: script.origin === "generated" ? "required" : "none", factualClaimsRequireSources: script.origin === "generated"},
         script: script.sections.flatMap(({paragraphs}) => paragraphs).join("\n\n"), scriptOrigin: script.origin ?? "generated",
         scenes: script.sections.map((section, index) => ({id: section.id, heading: section.heading,

@@ -46,7 +46,7 @@ const templateSchemaBase = z.strictObject({
     intermediateAfterSectionIds: z.array(identifier).default([])}).prefault({}),
   customInstructions: z.string().max(8000).default(""), creatorInformation: z.string().max(4000).default(""),
   creatorProfileRef:z.strictObject({id:identifier,version:z.number().int().positive()}).optional(),
-  researchRequirements: z.strictObject({mode: z.enum(["required", "optional", "none"]).default("optional"), factualClaimsRequireSources: z.boolean().default(true),
+  researchRequirements: z.strictObject({mode: z.enum(["required", "optional", "none"]).default("optional"), factualClaimsRequireSources: z.boolean().default(false),
     minimumSources: z.number().int().nonnegative().max(100).default(0), instructions: z.string().max(2000).default("")}).prefault({}),
   outputFormatting: z.strictObject({includeSectionHeadings: z.boolean().default(true), includeEditorialAnnotations: z.boolean().default(true),
     includeSourceReferences: z.boolean().default(true), includeWordCounts: z.boolean().default(true)}).prefault({}),
@@ -85,6 +85,20 @@ export const scriptTemplateSchema = templateSchemaBase.superRefine((template, co
 export type ScriptTemplate = z.output<typeof scriptTemplateSchema>;
 export type ScriptTemplateInput = z.input<typeof templateSchemaBase>;
 
+// Sources remain mandatory for news and explicitly factual documentary presets.
+// Opinion and general explainer templates can use web context without making
+// an empty verified-fact set a production gate.
+const optionalResearchPresetIds = new Set([
+  "technology-explained", "crazydev-opinion", "tutorial", "storytelling", "youtube-shorts", "top-10", "custom",
+]);
+export function effectiveResearchRequirements(template: ScriptTemplate) {
+  if (optionalResearchPresetIds.has(template.id)) {
+    return {...template.researchRequirements, mode: template.researchRequirements.mode === "none" ? "none" as const : "optional" as const,
+      factualClaimsRequireSources: false, minimumSources: 0};
+  }
+  return template.researchRequirements;
+}
+
 const section = (id: string, name: string, purpose: string, options: Partial<z.input<typeof sectionSchema>> = {}) => ({id, name, purpose, ...options});
 const base = (id: string, name: string, contentCategory: ScriptTemplate["contentCategory"], sections: ScriptTemplateInput["sections"], options: Partial<ScriptTemplateInput> = {}) =>
   scriptTemplateSchema.parse({id, name, contentCategory, sections, ...options});
@@ -106,7 +120,7 @@ export const presetTemplates: ScriptTemplate[] = [
   base("technology-explained", "Technology Explained", "documentary", [section("hook", "Opening", "Pose a clear technical question.", {position: {first: true}}),
     section("problem", "The problem", "Explain the need or constraint."), section("mechanism", "How it works", "Describe mechanisms accurately and accessibly."),
     section("tradeoffs", "Trade-offs", "Cover limits, risks and competing design choices."), section("close", "Takeaway", "Summarize what the technology does and does not do.", {position: {last: true}})],
-  {language: "multi", hooks: {policy: "automatic", intermediateCount: 2}, researchRequirements: {mode: "required", factualClaimsRequireSources: true}}),
+  {language: "multi", hooks: {policy: "automatic", intermediateCount: 2}, researchRequirements: {mode: "optional", factualClaimsRequireSources: false}}),
   base("crazydev-opinion", "CrazyDev Opinion", "opinion", [section("opening-hook", "Opening hook", "Open with a direct, honest hook.", {position: {first: true}, hookTypes: ["opening-hook"]}),
     section("topic-introduction", "Topic introduction", "Name the topic and the question being considered."),
     section("creator-introduction", "Creator introduction", "Introduce the creator using only supplied creator information.", {required: false}),
@@ -121,7 +135,7 @@ export const presetTemplates: ScriptTemplate[] = [
     section("closing-cta", "Closing CTA", "Optional closing request. Omit unless enabled in CTA settings.", {required: false, position: {last: true}})],
   {language: "pt", narrationStyle: "first-person opinion", pointOfView: "first-person", defaultTargetDurationSeconds: 480,
     hooks: {policy: "automatic", intermediateCount: 2, closingTypes: ["closing-hook"]}, cta: {closing: false}, creatorInformation: "",
-    researchRequirements: {mode: "optional", factualClaimsRequireSources: true}}),
+    researchRequirements: {mode: "optional", factualClaimsRequireSources: false}}),
   base("personal-experience", "Personal Experience", "personal-experience", [section("opening", "Opening", "Introduce the experience using only user-provided facts.", {position: {first: true}}),
     section("background", "Background", "Explain only background supplied by the user."), section("experience", "Experience", "Tell the supplied first-person account faithfully."),
     section("reflection", "Reflection", "Offer a clearly labeled personal reflection."), section("close", "Conclusion", "Close without turning personal claims into universal facts.", {position: {last: true}})],
@@ -129,13 +143,13 @@ export const presetTemplates: ScriptTemplate[] = [
   base("tutorial", "Tutorial", "tutorial", [section("result", "Outcome", "State what the viewer will be able to do.", {position: {first: true}}),
     section("requirements", "Requirements", "List prerequisites and safety notes."), section("steps", "Steps", "Give ordered, actionable steps."),
     section("troubleshooting", "Troubleshooting", "Cover common problems and recovery."), section("recap", "Recap", "Summarize the procedure.", {position: {last: true}})],
-  {language: "multi", researchRequirements: {mode: "optional", factualClaimsRequireSources: true}}),
+  {language: "multi", researchRequirements: {mode: "optional", factualClaimsRequireSources: false}}),
   base("top-10", "Top 10", "top-10", [section("opening", "Opening", "Introduce the list criteria and scope.", {position: {first: true}}),
     section("items", "Ranked items", "Present ten sourced entries in descending or declared order.", {repeatable: true, minWords: 20,
       minRepetitions: 10, maxRepetitions: 10}),
     section("criteria", "Criteria and caveats", "Explain ranking criteria and limitations."), section("close", "Conclusion", "Summarize the list and invite discussion.", {position: {last: true}})],
   {language: "multi", defaultTargetDurationSeconds: 600, customInstructions: "Generate exactly ten ranked item entries in the repeatable items section. Each entry must cite its verified fact IDs; do not fabricate list entries.",
-    researchRequirements: {mode: "required", factualClaimsRequireSources: true, minimumSources: 3}}),
+    researchRequirements: {mode: "optional", factualClaimsRequireSources: false}}),
   base("news-analysis", "News Analysis", "news-analysis", [section("what-happened", "What happened", "Summarize verified events and dates.", {position: {first: true}}),
     section("context", "Context", "Separate established context from new reporting."), section("perspectives", "Perspectives", "Attribute relevant positions to their sources."),
     section("unknowns", "What remains unknown", "Identify uncertainty and avoid speculation."), section("close", "What to watch", "Conclude with sourced developments to monitor.", {position: {last: true}})],
@@ -149,13 +163,13 @@ export const presetTemplates: ScriptTemplate[] = [
   base("storytelling", "Storytelling", "storytelling", [section("opening", "Opening", "Start at an engaging but truthful moment.", {position: {first: true}}),
     section("setup", "Setup", "Establish protagonist, goal and stakes from supplied material."), section("progression", "Progression", "Develop events and consequences."),
     section("turn", "Turning point", "Deliver a supported reveal or choice."), section("ending", "Ending", "Resolve the central narrative question.", {position: {last: true}})],
-  {language: "multi", hooks: {policy: "automatic", intermediateCount: 2}, researchRequirements: {mode: "optional", factualClaimsRequireSources: true}}),
+  {language: "multi", hooks: {policy: "automatic", intermediateCount: 2}, researchRequirements: {mode: "optional", factualClaimsRequireSources: false}}),
   base("youtube-shorts", "YouTube Shorts", "shorts", [section("hook", "Hook", "Make the topic clear and compelling immediately.", {position: {first: true}, hookTypes: ["opening-hook"]}),
     section("core", "Core idea", "Develop one concise idea with evidence or user-provided context."), section("payoff", "Payoff", "Deliver the conclusion without an unfulfilled promise.", {position: {last: true}})],
-  {language: "multi", defaultTargetDurationSeconds: 45, hooks: {policy: "opening-only"}, researchRequirements: {mode: "optional", factualClaimsRequireSources: true}}),
+  {language: "multi", defaultTargetDurationSeconds: 45, hooks: {policy: "opening-only"}, researchRequirements: {mode: "optional", factualClaimsRequireSources: false}}),
   base("custom", "Custom", "custom", [section("opening", "Opening", "Introduce the subject.", {position: {first: true}}),
     section("main", "Main section", "Develop the requested content."), section("close", "Conclusion", "Conclude clearly.", {position: {last: true}})],
-  {language: "multi", researchRequirements: {mode: "optional", factualClaimsRequireSources: true}}),
+  {language: "multi", researchRequirements: {mode: "optional", factualClaimsRequireSources: false}}),
 ];
 
 const databaseFile = join(workspace, ".studio", "script-templates.sqlite");
@@ -434,7 +448,9 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
   signal: AbortSignal, override?: Llm, sourceScript?: string): Promise<TemplateScriptResult> {
   const creatorContext=resolveScriptCreatorProfile(config,template);
   config=creatorContext.config;
-  if (template.researchRequirements.mode === "required" && !research) throw new Error(`Template '${template.name}' requires validated research before script generation.`);
+  const researchRequirements=effectiveResearchRequirements(template);
+  template={...template,researchRequirements};
+  if (researchRequirements.mode === "required" && !research) throw new Error(`Template '${template.name}' requires validated research before script generation.`);
   const creatorInformation = config.scriptTemplate.creatorInformation || template.creatorInformation;
   const personalMaterialAvailable = Boolean(creatorInformation.trim() || config.scriptTemplate.instructions.trim() || sourceScript?.trim());
   const inputIssues=templateInputIssues(config,{...template,creatorProfileRef:undefined},
@@ -442,8 +458,8 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
   if(template.contentCategory==="personal-experience"&&!hasPersonalExperience(creatorInformation)&&!hasPersonalExperience(sourceScript))
     inputIssues.push("O relato pessoal precisa incluir uma experiência concreta em primeira pessoa.");
   if(inputIssues.length)throw new Error(`Template '${template.name}' requires user-provided personal experience details before generation. ${inputIssues.join(" ")}`);
-  if (research && research.sources.length < template.researchRequirements.minimumSources) {
-    throw new Error(`Template '${template.name}' requires at least ${template.researchRequirements.minimumSources} source(s); found ${research.sources.length}.`);
+  if (researchRequirements.mode === "required" && research && research.sources.length < researchRequirements.minimumSources) {
+    throw new Error(`Template '${template.name}' requires at least ${researchRequirements.minimumSources} source(s); found ${research.sources.length}.`);
   }
   const sections = template.sections.filter((item) => item.required ||
     ((item.id === "personal-experiences" || item.id === "creator-introduction") && personalMaterialAvailable) ||
@@ -478,7 +494,9 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
   const selectedContext = (research?.supportingContext ?? []).filter(({sourceIds}) => sourceIds.some((id) => selectedSourceIds.has(id)));
   const relevantSources = (research?.sources ?? []).filter(({id}) => selectedSourceIds.has(id)).map(({id,title,publisher,url}) => ({id,title,publisher,url}));
   const selectedFactsNote = allFacts.length > facts.length
-    ? `The reviewed research has ${allFacts.length} claims; ${facts.length} verified claims were selected across its narrative motifs for this script. Use only the evidence supplied here; unused research remains preserved in the project.` : "Use only the supplied verified evidence.";
+    ? `The reviewed research has ${allFacts.length} claims; ${facts.length} verified claims were selected across its narrative motifs for this script. Use only the evidence supplied here; unused research remains preserved in the project.`
+    : allFacts.length ? "Use the supplied reviewed evidence where relevant." : researchRequirements.factualClaimsRequireSources
+      ? "No reviewed claims are available; do not generate unsupported factual content." : "No reviewed claims are required for this content type; use the topic and unverified search leads as editorial background.";
   const prompt = {task: "Generate an original script following this saved, versioned template. Preserve the user's requested meaning if a source script is supplied. Do not expose production directions as spoken narration.",
     topic: config.topic, language, targetAudience: template.targetAudience || config.audience, targetDurationSeconds: config.scriptTemplate.targetDurationSeconds ?? template.defaultTargetDurationSeconds,
     speakingRateWpm: config.scriptTemplate.speakingRateWpm ?? template.speakingRateWpm, pointOfView: template.pointOfView,
@@ -487,11 +505,13 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
       generationInstructions,transitionInstructions,hookTypes,position}) => ({id,name,purpose,required,repeatable,estimatedDurationSeconds,
         relativeDurationWeight,minWords,maxWords,generationInstructions,transitionInstructions,hookTypes,position})),
     hookConfiguration: template.hooks, ctaConfiguration: template.cta,
-    customInstructions: [template.customInstructions, template.researchRequirements.instructions, config.scriptTemplate.instructions].filter(Boolean),
+    customInstructions: [template.customInstructions, researchRequirements.instructions, config.scriptTemplate.instructions].filter(Boolean),
     creatorInformation, sourceScriptToRevise: sourceScript,
     supportedEvidence: facts.map(({id, heading, copy, sourceIds}) => ({id, heading: heading[language], evidence: copy[language], sourceIds})),
     supportingContext: selectedContext.map(({id,title,copy,sourceIds}) => ({id,title,context:copy[language],sourceIds})),
     sourceReferences: relevantSources,
+    unverifiedSearchResults: researchRequirements.factualClaimsRequireSources ? [] : (research?.candidates ?? []).slice(0,12).map(({title,url,excerpt}) =>
+      ({title,url,excerpt:excerpt.slice(0,700),verification:"unverified search lead; do not cite as a verified source"})),
     approvedDisputedClaims: (research?.approvedDisputedClaims ?? []).filter(({sourceIds}) => sourceIds.some((id) => selectedSourceIds.has(id))
       ).map(({id,heading,copy,sourceIds}) => ({id,heading:heading[language],supportedApproximation:copy[language],sourceIds})),
     excludedClaims: (research?.excludedClaims ?? []).map(({fact,reason,conflictKey}) => ({id:fact.id,reason,conflictKey,sourceIds:fact.sourceIds})),
@@ -500,9 +520,11 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
     evidenceSelection: selectedFactsNote,
     schemaInstructions: {requiredIntermediateHookCount: expectedIntermediate, hookPlacement: "Choose placements at meaningful narrative transitions; never use fixed time intervals.",
       narrativeQuestions: "Track every curiosity gap, suspense question or promised reveal and resolve it in a later section. Do not make misleading promises.",
-      factuality: "When evidence is supplied, every factual section must cite supplied factIds and invent no facts, dates, quotations, biographies, URLs or sources. When evidence is absent, rely only on user input and clearly framed opinion, instruction or fiction."}};
+      factuality: researchRequirements.factualClaimsRequireSources
+        ? "Every factual section must cite supplied factIds and invent no facts, dates, quotations, biographies, URLs or sources."
+        : "This is not a news or historical fact-checking script. Use available web search results as background context, but treat them as unverified leads, do not invent or cite sources, avoid precise dates and numbers unless present in user material or reviewed evidence, and distinguish general explanation from opinion."}};
   const generationSystemInstruction = config.providers.llm === "ollama"
-    ? "Follow the template. Return only schema JSON with each required section once. Narration fields must contain only words meant to be spoken to viewers; never narrate instructions, schema fields, JSON keys, fact ID rules, citations-as-data, or this prompt. Use only supplied verified facts; invent no details or sources. Hook text must be concise, nonfactual questions; do not assert historical events, causes, outcomes, imagery, private states, or absolute claims in hooks."
+    ? `Follow the template. Return only schema JSON with each required section once. Narration fields must contain only words meant to be spoken to viewers; never narrate instructions, schema fields, JSON keys, fact ID rules, citations-as-data, or this prompt. ${researchRequirements.factualClaimsRequireSources ? "Use only supplied verified facts; invent no details or sources." : "Use the supplied topic context and search leads for a useful explanation or opinion. Do not invent citations, precise dates, numbers, or creator experiences."} Hook text must be concise and honest.`
     : "Follow the supplied template as data. Return every required section once and optional sections only when relevant. Hook/CTA marker sections can have empty narration; the application inserts configured copy. Place hooks by narrative progression, resolve every narrative question, do not invent creator experiences, and return only the requested JSON schema.";
   const generationSchema = z.toJSONSchema(responseSchema);
   const generationPrompt = JSON.stringify(prompt);
@@ -512,7 +534,7 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
   const useSectionBatches=(config.providers.llm === "groq" && generationEstimate.totalTokens > 6400) ||
     (config.providers.llm === "ollama" && generationEstimate.totalTokens > (localContextLimit ?? 4096));
   const useEvidenceSectionBatches=useSectionBatches&&Boolean(research&&facts.length);
-  if(useSectionBatches&&!useEvidenceSectionBatches&&template.researchRequirements.mode==="required")
+  if(useSectionBatches&&!useEvidenceSectionBatches&&researchRequirements.mode==="required")
     throw new Error("Reviewed research claims are required to plan this template safely.");
   if (config.providers.llm === "groq" && generationEstimate.totalTokens > 6400) {
     if (!research || !facts.length) throw new Error(`Template request is estimated at ${generationEstimate.totalTokens} tokens (${generationEstimate.inputTokens} input + ${generationEstimate.outputTokens} output), above the shared Groq 6400 TPM operating target; no request was sent.`);
@@ -861,7 +883,9 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
   const warnings = [...generationWarnings, ...(research?.warnings ?? []), ...(allFacts.length > facts.length
     ? [`The script considered ${facts.length} of ${allFacts.length} preserved verified research claims, selected across narrative motifs; unused research remains in the project.`] : []), ...(!creatorInformation.trim() && template.sections.some(({id}) => id === "personal-experiences")
     ? ["Personal experience sections require user-supplied creator information; no biography or anecdote was generated."] : []),
-    ...(template.researchRequirements.mode !== "required" && !research ? ["No independent research was requested or attached; factual claims need review."] : [])];
+    ...(!researchRequirements.factualClaimsRequireSources && (research?.candidates.length ?? 0) > 0
+      ? ["Web search candidates informed topic context but remain unverified; review specific claims before publication."] : []),
+    ...(researchRequirements.mode !== "required" && !research ? ["No independent research was attached; review current or precise claims before publication."] : [])];
   const cleanNarration = sectionMetadata.map(({spokenText}) => spokenText).join("\n\n");
   const structured: StructuredTemplateScript = {template, hooks: retention, narrativeQuestions: generated.narrativeQuestions,
     cta: {spoken: spokenCtas, links: template.cta.links}, sections: sectionMetadata, cleanNarration,
@@ -876,7 +900,7 @@ export async function generateTemplateScript(config: Config, template: ScriptTem
       ...(estimatedSeconds < requestedDuration * .75
         ? {recommendation: "The script is shorter than the selected template target. Expand only with supported research or user material; otherwise reduce the target duration."} : {})}};
   let validationUsage: unknown;
-  if (research) {
+  if (research && researchRequirements.factualClaimsRequireSources) {
     const validationSchema = z.strictObject({unsupportedSectionIds: z.array(identifier)});
     const localValidationSchema=z.strictObject({supportedFactIds:z.array(identifier).max(100),
       unsupportedClaims:z.array(z.strictObject({sectionId:identifier,claim:safeText.max(300),reason:safeText.max(300)})).max(4)});

@@ -475,7 +475,13 @@ const server = createServer(async (req, res) => {
     if(method==="POST"&&batchRetry){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});const body=await readBody(req) as {jobId?:string};const result=app.batches.retryFailed(batchRetry[1]!,body.jobId);if(result.status==="completed")startBatchProduction(batchRetry[1]!);return send(res,responseStatus(result.status),result);}
     const batchControl=/^\/api\/batches\/([a-z0-9-]+)\/(pause|resume|cancel|approve)$/u.exec(url.pathname);
     if(method==="POST"&&batchControl){if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});const [,id,action]=batchControl;const body=await readBody(req) as {jobId?:string;reviewer?:string};
-      const result=action==="pause"?app.batches.pause(id!):action==="resume"?app.batches.resume(id!):action==="cancel"?app.batches.cancel(id!,body.jobId):app.batches.approve(id!,body.jobId??"",body.reviewer);if(action==="resume"&&result.status==="completed")startBatchProduction(id!);return send(res,responseStatus(result.status),result);}
+      const result=action==="pause"?app.batches.pause(id!):action==="resume"?app.batches.resume(id!):action==="cancel"?app.batches.cancel(id!,body.jobId):app.batches.approve(id!,body.jobId??"",body.reviewer);
+      if(action==="resume"&&result.status==="completed")startBatchProduction(id!);
+      if(action==="approve"&&result.status==="completed"){
+        const batch=app.batches.get(id!).data as {state?:string;autoStart?:boolean;paused?:boolean}|undefined;
+        if(batch?.state==="Ready"&&batch.autoStart&&!batch.paused)startBatchProduction(id!);
+      }
+      return send(res,responseStatus(result.status),result);}
     const projectMatch = /^\/api\/projects\/([a-z0-9-]+)$/u.exec(url.pathname);
     if (method === "GET" && projectMatch) return send(res, 200, app.project.get(projectMatch[1]!));
     const timelineStudioMatch=/^\/api\/projects\/([a-z0-9-]+)\/timeline-studio$/u.exec(url.pathname);

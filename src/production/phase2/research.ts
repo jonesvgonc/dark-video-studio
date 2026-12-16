@@ -267,7 +267,10 @@ export async function investigate(config: Config, signal: AbortSignal, searchOve
   };
 }
 
-export function validateResearch(config: Config, result: Research) {
+export function validateResearch(config: Config, result: Research, requirements: {mode?: "required" | "optional" | "none";
+  factualClaimsRequireSources?: boolean} = {mode: "required", factualClaimsRequireSources: true}) {
+  const blockingPolicy = requirements.mode === "required" || requirements.factualClaimsRequireSources === true;
+  if (!blockingPolicy) return result;
   const criticalConflict = result.conflicts.some(({status, severity}) => status === "unresolved" && severity === "critical");
   const policyConflict = result.conflicts.some(({status, severity}) => status === "unresolved" &&
     ((config.researchReviewPolicy === "strict" &&

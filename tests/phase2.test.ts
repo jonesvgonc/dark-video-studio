@@ -14,6 +14,9 @@ const { Journal, execute } = await import("../src/production/phase2/runner.ts");
 const { ffmpeg, hashFile } = await import("../src/production/io.ts");
 const { copyCached } = await import("../src/production/providers.ts");
 const { validateSceneResearchReferences } = await import("../src/production/phase2/finish.ts");
+const { effectiveResearchRequirements, presetTemplates } = await import("../src/production/phase2/script-templates.ts");
+const { validateResearch } = await import("../src/production/phase2/research.ts");
+const { AwaitingApproval } = await import("../src/production/phase2/runner.ts");
 
 test("restores an existing approved script with storyboard fact IDs without invoking an LLM", async () => {
   const {config} = createProject({id: "restore-approved-script", topic: "Approved topic", providers: {llm: "gemini"}}, home);
@@ -36,9 +39,24 @@ test("restores an existing approved script with storyboard fact IDs without invo
   assert.equal(readFileSync(join(ctx.output, "script.md"), "utf8"), readFileSync(scriptFile, "utf8"));
 });
 
-test("CrazyDev factual-source policy forces research when no matching catalog exists", () => {
+test("opinion research runs as context but missing verified claims do not block script generation", () => {
   const {config} = createProject({id:"gdd-research-planning",topic:"A practical guide to game design documents",scriptTemplate:{templateId:"crazydev-opinion"}},home);
   assert.equal(scriptNeedsResearch(config,join(home,"gdd-without-research")),true);
+  const legacyTemplate={...presetTemplates.find(({id})=>id==="crazydev-opinion")!,researchRequirements:{mode:"optional" as const,factualClaimsRequireSources:true,minimumSources:5,instructions:""}};
+  assert.deepEqual(effectiveResearchRequirements(legacyTemplate),{mode:"optional",factualClaimsRequireSources:false,minimumSources:0,instructions:""});
+  const emptyResearch={assessment:{status:"Insufficient"},conflicts:[],candidates:[{url:"https://example.com",title:"GDD overview",excerpt:"Candidate excerpt"}]} as never;
+  assert.doesNotThrow(()=>validateResearch(config,emptyResearch,effectiveResearchRequirements(legacyTemplate)));
+  assert.throws(()=>validateResearch(config,emptyResearch,effectiveResearchRequirements(presetTemplates.find(({id})=>id==="historical-documentary")!)),AwaitingApproval);
+});
+
+test("topic-only projects without a selected template use the nonblocking general content policy",()=>{
+  const {config}=createProject({id:"general-topic-policy",topic:"How collaborative design documents help game teams"},home);
+  const output=join(home,"general-topic-output");
+  assert.equal(scriptNeedsResearch(config,output),true,"configured web research should still run for context");
+  const dependencies=(registry.script.deps as (context:never)=>string[])({config,output} as never);
+  assert(dependencies.includes("research-validation"),"the general script can receive optional research context");
+  assert.deepEqual(effectiveResearchRequirements(presetTemplates.find(({id})=>id==="custom")!),
+    {mode:"optional",factualClaimsRequireSources:false,minimumSources:0,instructions:""});
 });
 
 test("quality source validation follows template policy and reports one clear failure", () => {
