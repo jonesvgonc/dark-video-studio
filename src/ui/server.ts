@@ -382,6 +382,14 @@ const server = createServer(async (req, res) => {
       if(range){const match=/^bytes=(\d*)-(\d*)$/u.exec(range);if(!match)return send(res,416,{error:"Invalid byte range"});const start=match[1]?Number(match[1]):0;const end=match[2]?Math.min(Number(match[2]),size-1):size-1;if(start>=size||end<start){res.writeHead(416,{"Content-Range":`bytes */${size}`});return res.end();}res.writeHead(206,{"Content-Type":type,"Accept-Ranges":"bytes","Content-Range":`bytes ${start}-${end}/${size}`,"Content-Length":end-start+1,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});createReadStream(file,{start,end}).pipe(res);return;}
       res.writeHead(200,{"Content-Type":type,"Accept-Ranges":"bytes","Content-Length":size,"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"});createReadStream(file).pipe(res);return;}
     if (method === "POST" && url.pathname === "/api/files/inspect") {if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required"});const body=await readBody(req) as {path?:string;filter?:"all"|"audio"|"images"|"script"|"prompts"|"video"};if(!body.path)return send(res,400,{error:"File path is required"});return send(res,200,app.localFiles.inspect(body.path,body.filter));}
+    if(method==="POST"&&url.pathname==="/api/silence-editor/analyze"){
+      if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required"});
+      const result=await app.silenceEditor.analyze(await readBody(req));return send(res,responseStatus(result.status),result);
+    }
+    if(method==="POST"&&url.pathname==="/api/silence-editor/remove"){
+      if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required"});
+      const result=await app.silenceEditor.remove(await readBody(req));return send(res,responseStatus(result.status),result);
+    }
     if (method === "GET" && url.pathname === "/api/drafts") return send(res,200,app.project.drafts.list());
     if (method === "GET" && url.pathname.startsWith("/api/drafts/")) return send(res,200,app.project.drafts.get(url.pathname.slice("/api/drafts/".length)));
     if (method === "POST" && url.pathname === "/api/drafts") {if(!origin||!allowedOrigins.has(origin))return send(res,403,{error:"A trusted local origin is required for changes"});const result=app.project.drafts.save(await readBody(req));return send(res,responseStatus(result.status),result);}

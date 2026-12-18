@@ -46,6 +46,7 @@ import { archiveVisualAsset, deleteSavedVisualPrompt, deleteVisualAssetReference
 import { archiveProject, dashboardSummary, deleteProjectMetadata, duplicateProject, listProjectSummaries, renameProject } from "./project-management.ts";
 import { createDraftId, deleteWizardDraft, getWizardDraft, listWizardDrafts, saveWizardDraft } from "./ui-workspace.ts";
 import { browseLocalFiles, inspectLocalFile, readLocalText } from "./ui-workspace.ts";
+import { analyzeSilence, removeSilence } from "./silence-editor.ts";
 import { approveResearchCatalogDraft, discoverResearchCatalogTopics, listResearchCatalogs, readResearchCatalogDraft } from "./research-catalogs.ts";
 import { persistTimelineEdits, readTimelineEdits, validateTimelineEdits } from "./timeline-edits.ts";
 import { ProductionProfileStore, applyProductionProfile, mergeProductionProfileUpdate, productionProfileSchema, type ProductionProfile } from "./production-profiles.ts";
@@ -440,6 +441,12 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
     readText:(path:string,filter?:"script"|"prompts")=>{try{return response(readLocalText(path,filter));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
     inspect:(path:string,filter?:"all"|"audio"|"images"|"script"|"prompts"|"video")=>{try{const base=inspectLocalFile(path,filter);const audio=filter==="audio"?inspectAudioFile(base.path):undefined;return response({...base,...(audio?{audio}:{})},{status:audio&&!audio.valid?"blocked":"completed",blockingIssues:audio&&!audio.valid?[audio.error??"Invalid audio file"]:[]});}
       catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+  };
+  const silenceEditor={
+    analyze:async(raw:unknown)=>{try{const analysis=await analyzeSilence(raw,(file,mediaType)=>inspectLocalFile(file,mediaType).path);return response({...analysis,analysisId:analysis.id},{generatedOutputs:[]});}
+      catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
+    remove:async(raw:unknown)=>{try{const result=await removeSilence(raw);return response(result,{generatedOutputs:[{type:result.mediaType==="video"?"edited-video":"edited-audio",path:result.output,status:"available"}]});}
+      catch(error){return response<null>(null,{status:"failed",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
   };
   const videoTemplates = {
     list: () => { const store = new VideoTemplateStore(); try { return response(store.list()); } finally { store.close(); } },
@@ -1470,7 +1477,7 @@ export function createApplicationServices(options: {providerChecks?: typeof prov
     draft:(projectId:string)=>{try{const draft=readResearchCatalogDraft(projectId);return draft?response(draft):response<null>(null,{status:"failed",blockingIssues:[`Research catalog draft not found for ${projectId}`]});}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
     approve:(input:{projectId:string;catalogId:string;factIds:string[];reviewer:string})=>{try{return response(approveResearchCatalogDraft(input));}catch(error){return response<null>(null,{status:"blocked",blockingIssues:[error instanceof Error?error.message:String(error)]});}},
   };
-  const service = {project, production, content, templates, videoTemplates, subtitles, researchCatalogs, configurationRegistries, productionProfiles, projectConfiguration, configurationImpact, generalSettings, backups, audioConfiguration, voiceStudio, youtubeConfiguration, timelineStudio, audio, creativeStudio, visualAssets, visualPrompts, visualIntelligence, visualLibrary, visualStudio, batches, providers, quota, render, approval, artifacts, localFiles,
+  const service = {project, production, content, templates, videoTemplates, subtitles, researchCatalogs, configurationRegistries, productionProfiles, projectConfiguration, configurationImpact, generalSettings, backups, audioConfiguration, voiceStudio, youtubeConfiguration, timelineStudio, audio, creativeStudio, silenceEditor, visualAssets, visualPrompts, visualIntelligence, visualLibrary, visualStudio, batches, providers, quota, render, approval, artifacts, localFiles,
     subscribe(listener: ProgressListener) { listeners.add(listener); return () => listeners.delete(listener); }};
   return service;
 }
